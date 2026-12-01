@@ -39,17 +39,20 @@ Your consolidated specification will be at: `specs/openapi.yml`
 | Source File | Service Name | URL Prefix | Schemas Count |
 |------------|--------------|------------|---------------|
 | `specs/auth.yml` | Auth | full public paths under `/api/v1/auth` | per file |
-| `specs/user_profile.yml` | UserProfile | full public paths under `/api/v1/users` | per file |
+| `specs/user_profile.yml` | UserProfile | full public paths under `/api/v1/users` and `/api/v1/user` | per file |
 | `specs/profile.yml` | Profile | full public paths under `/api/v1/profile` | per file |
 | `specs/catalog.yml` | Catalog | full public paths under `/api/v1/catalog` | per file |
-| `specs/menu.yml` | Menu | full public paths under `/api/v1/catalog/menu` | per file |
+| `specs/menu.yml` | Menu | full public paths under `/api/v1/catalog/menu` and `/api/v1/menu` | per file |
 | `specs/order.yml` | Order | full public paths under `/api/v1/orders` | per file |
 | `specs/gateway.yml` | Gateway | full public path `/api/v1/storefront/graphql` | per file |
+| `specs/extensions.yml` | Extensions | full public paths under `/api/v1/extensions` | per file |
+| `specs/marketing.yml` | Marketing | full public paths under `/api/v1/marketing` | per file |
+| `specs/scheduler.yml` | Scheduler | full public paths under `/api/v1/scheduler` | per file |
 
 Paths in each file are already full public paths, so the merge copies them unchanged. A path that
 two files define is a merge error. Missing files are skipped with a warning.
 
-**Total**: 88+ schemas, 67+ endpoints, 13+ parameters, 14+ tags
+**Total** (after the console additions): 300+ schemas, 179 operations on 158 paths, 50+ tags
 
 ---
 

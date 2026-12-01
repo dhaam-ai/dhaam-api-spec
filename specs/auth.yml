@@ -15,6 +15,8 @@ tags:
     description: "Password sign-in and token refresh."
   - name: auth-social-login
     description: "Google, Facebook and Apple sign-in callback."
+  - name: "auth-console-settings"
+    description: "Console: general settings and tax rules."
 paths:
   /api/v1/auth/tenant-by-domain:
     post:
@@ -344,6 +346,48 @@ paths:
         - "The customer app sets the Apple redirect URI to /api/v1/auth/apple/callback. The backend accepts a JSON POST only. The app's sign-in path sends JSON through appleLoginInitiate, so this may only be the Apple console setting. Confirm the Apple flow mode (JS SDK or redirect/form_post)."
         - "The customer app sends device_info.device_type as mobile, tablet or desktop. The backend DTO comment lists ios, android, web or desktop, and the field is not validated. Confirm the accepted values."
         - "action accepts initiate or callback. The customer app always sends callback. The callback handler does not branch on action in verify.go; confirm what initiate is expected to do, or remove it from the enum."
+  /api/v1/auth/tenant/countries/active:
+    get:
+      tags:
+        - "auth-console-settings"
+      operationId: "auth_consoleActiveCountriesOfTheTenant"
+      summary: "Active countries of the tenant"
+      description: |-
+        Charges & Tax page load and the Create/Edit tax dialog: the country selector and the currency of each country (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - The selected country filters `GET /api/v1/extensions/tax/marketplace/filters` to `GET /api/v1/extensions/tax/store` (country) and is sent as country_iso / currency when a rule is saved.
+
+        Response fields the console reads: `data.countries[].country_iso`, `data.countries[].country_name`, `data.countries[].currency`, `data.countries[].currency_symbol`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleActiveCountriesOfTheTenantResponse"
+              example:
+                success: true
+                data:
+                  countries:
+                    - country_iso: "IN"
+                      country_name: "India"
+                      currency: "INR"
+                      currency_symbol: "$"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -764,3 +808,58 @@ components:
         meta:
           type: object
           additionalProperties: true
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleActiveCountriesOfTheTenantResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            countries:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  country_iso:
+                    type: "string"
+                  country_name:
+                    type: "string"
+                  currency:
+                    type: "string"
+                  currency_symbol:
+                    type: "string"
+  responses:
+    BadRequest:
+      description: "Invalid input (INVALID_INPUT, VALIDATION_FAILED, MISSING_REQUIRED_FIELD). Field errors are in error.details."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: "Resource not found (RESOURCE_NOT_FOUND)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: "No token, or an expired or invalid token. The gateway answers before the service, with {error}. Refresh the token and retry once."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EdgeError"
+          example:
+            error: "authorization required (Bearer token or API key)"

@@ -15,7 +15,8 @@ This tool merges separate OpenAPI YAML specification files into a single consoli
 - Go 1.21 or higher
 - The `specs/` directory containing your individual YAML files:
   - `auth.yml`, `user_profile.yml`, `profile.yml`, `catalog.yml`, `menu.yml`,
-    `order.yml`, `gateway.yml` (the list is in `merge_specs.go`; missing files are skipped)
+    `order.yml`, `gateway.yml`, `extensions.yml`, `marketing.yml`, `scheduler.yml`
+    (the list is in `merge_specs.go`, with `extensions_node.yml`; missing files are skipped)
 
 ## Installation
 

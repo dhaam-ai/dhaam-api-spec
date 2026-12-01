@@ -1,0 +1,296 @@
+openapi: "3.0.1"
+info:
+  title: "Dhaam Scheduler Service API (console import and export tasks)"
+  version: "1.0.0"
+  description: "Console calls of the scheduler service, served under /api/v1/scheduler: CSV import and export tasks. Every path is the full public path. Send `Authorization: Bearer {{token}}`. A task runs in the background; results are emailed to the addresses in the payload. Errors use the standard envelope {success: false, error: {type, message, details}, meta}."
+servers:
+  - url: "{{baseUrl}}"
+tags:
+  - name: "scheduler-console-store"
+    description: "Console: stores, store profile and store settings."
+  - name: "scheduler-console-outlet"
+    description: "Console: outlets, outlet settings and hours, holidays, regions and geofences."
+  - name: "scheduler-console-catalogue"
+    description: "Console: categories, products, variants, modifiers, upsells, bundles, images, import and export."
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/scheduler/tasks:
+    post:
+      tags:
+        - "scheduler-console-store"
+        - "scheduler-console-outlet"
+        - "scheduler-console-catalogue"
+      operationId: "scheduler_consoleStartAStoreImportOrExport"
+      summary: "Start a store import or export task"
+      description: |-
+        Stores page: Import (after uploading the CSV with `POST /api/v1/catalog/upload-to-s3`) and Export (emails modal). Starts a background task that emails the result (Store > Store list).
+        Outlets tab: Import (after `POST /api/v1/catalog/upload-to-s3`) and Export; the result arrives later by email (Outlet > Location tab).
+        Header Bulk Request: Export (the CSV is emailed) and Import (step 2, after uploading the CSV with `POST /api/v1/catalog/upload-to-s3`). One endpoint for both task families (Catalogue > Import / export).
+
+        Roles that use it in the console: Admin, Admin (UI also offers Import to store.create, Export to store.export), Manager, Merchant, Merchant (own store).
+
+        Test notes:
+        - Side effect: sends a real email with the result to every address in payload.emails; use only test inboxes (example.com addresses never arrive).
+        - Import writes stores: every row of the CSV becomes a store (with logins) in the tenant. Use a small test file.
+        - Ordering: for Import, upload the .csv with `POST /api/v1/catalog/upload-to-s3` first and pass its data value as payload.file_url.
+        - The UI only checks the HTTP status (201).
+        - Side effect: import creates or updates outlets of the store from the file; both send a real email to the addresses given (use qa.tester+NN@example.com addresses).
+        - Needs `POST /api/v1/catalog/upload-to-s3` first for import.
+        - Removed on staging: the region import task (type import_region) is no longer started from this screen.
+        - Export sends a real email with the CSV to every address in payload.emails; import emails its result there. Use only qa.tester+NN@example.com style test addresses.
+        - Import writes the CSV rows into the store's catalogue (create, update and, with Is Delete, delete); use a test store. Order: `POST /api/v1/catalog/upload-to-s3` (entity scheduler_imports) first, then this call with its data URL.
+        - The task runs in the background; the response only confirms it was queued (201).
+        - Changed on staging: Import offers Bundle (import_bundle) and the Bundle tab now defaults to it (was deal); the product CSV template gains Task Tags, Label Tags and User Tags columns.
+
+        Errors seen in the code:
+        - 403: payload.store_id is a store
+        - 400: name missing
+
+        Response fields the console reads: `data.task_id`, `data.status`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-settings-react staging (95470c8); dh-store-react staging (3b5c822).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-settings-react staging (95470c8); dh-store-react staging (3b5c822)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleStartAStoreImportOrExportRequest"
+            examples:
+              store_list:
+                summary: "Stores page: Import (after uploading the CSV with `POST /api/v1/catalog/upload-to-s3`) and Export (emails modal). Starts a background task that emails the result."
+                value:
+                  name: "store_export_1001_011226103000"
+                  type: "export_store"
+                  payload:
+                    time_stmap: "011226103000"
+                    emails:
+                      - "qa.tester+01@example.com"
+              export_stores:
+                summary: "Export stores"
+                value:
+                  name: "store_export_1001_011226103000"
+                  type: "export_store"
+                  payload:
+                    time_stmap: "011226103000"
+                    emails:
+                      - "qa.tester+01@example.com"
+              import_stores_from_an_uploaded_csv:
+                summary: "Import stores from an uploaded CSV"
+                value:
+                  name: "store_import_1001_testing4"
+                  type: "import_store"
+                  payload:
+                    file_url: "<file URL from `POST /api/v1/catalog/upload-to-s3`>"
+                    tenant_id: "1001"
+                    time_stmap: "0112261030"
+                    emails:
+                      - "qa.tester+01@example.com"
+              location_tab:
+                summary: "Outlets tab: Import (after `POST /api/v1/catalog/upload-to-s3`) and Export; the result arrives later by email."
+                value:
+                  name: "outlet-import"
+                  type: "import_outlet"
+                  payload:
+                    store_id: "2001"
+                    file_url: "https://cdn.example.com/outlets/outlets.csv"
+                    emails:
+                      - "qa.tester+01@example.com"
+                  config:
+                    priority: "high"
+                    timeout: 600
+              export_outlets:
+                summary: "Export outlets"
+                value:
+                  name: "outlet-export"
+                  type: "export_outlet"
+                  payload:
+                    store_id: "2001"
+                    emails:
+                      - "qa.tester+01@example.com"
+                  config:
+                    priority: "high"
+                    timeout: 600
+              import_export:
+                summary: "Header Bulk Request: Export (the CSV is emailed) and Import (step 2, after uploading the CSV with `POST /api/v1/catalog/upload-to-s3`). One endpoint for both task families."
+                value:
+                  name: "export_product_2001_20261201153000"
+                  type: "export_product"
+                  payload:
+                    store_id: 2001
+                    emails:
+                      - "qa.tester+01@example.com"
+              import_products_from_an_uploaded_csv:
+                summary: "Import products from an uploaded CSV"
+                value:
+                  name: "product_import_20261201153000"
+                  type: "import_product"
+                  payload:
+                    file_url: "https://files.example.com/catalog/scheduler_imports/images/products.csv"
+                    store_id: 2001
+                    emails:
+                      - "qa.tester+01@example.com"
+                    type: "product"
+              export_modifiers_and_modifier_groups:
+                summary: "Export modifiers and modifier groups"
+                value:
+                  name: "export_modifier_2001_20261201153000"
+                  type: "export_modifier_group"
+                  payload:
+                    store_id: 2001
+                    emails:
+                      - "qa.tester+01@example.com"
+                      - "qa.tester+02@example.com"
+              import_bundles_staging:
+                summary: "Import bundles (staging)"
+                value:
+                  name: "bundle_import_20261201153000"
+                  type: "import_bundle"
+                  payload:
+                    file_url: "https://files.example.com/catalog/scheduler_imports/images/bundles.csv"
+                    store_id: 2001
+                    emails:
+                      - "qa.tester+01@example.com"
+                    type: "bundle"
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleStartAStoreImportOrExportResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    ErrorResponse:
+      type: "object"
+      required:
+        - "success"
+        - "error"
+      properties:
+        success:
+          type: "boolean"
+          example: false
+        error:
+          type: "object"
+          required:
+            - "type"
+            - "message"
+          properties:
+            type:
+              type: "string"
+              example: "VALIDATION_FAILED"
+            message:
+              type: "string"
+              example: "Validation failed"
+            details:
+              description: "Field errors for validation failures."
+        meta:
+          type: "object"
+          additionalProperties: true
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleStartAStoreImportOrExportRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Import: \"store_import_<tenant id>_testing4\" (fixed suffix). Export: \"store_export_<tenant id>_<ddMMyyHHmmss>\"."
+        type:
+          type: "string"
+          description: "\"import_store\" or \"export_store\"."
+        payload:
+          type: "object"
+          properties:
+            file_url:
+              type: "string"
+              description: "Import only: the URL `POST /api/v1/catalog/upload-to-s3` returned for the uploaded .csv file."
+            tenant_id:
+              type: "string"
+              description: "Import only: the tenant id from the session."
+            time_stmap:
+              type: "string"
+              description: "Import: ddMMyyHHmm; export: ddMMyyHHmmss (field name is spelled time_stmap)."
+            emails:
+              type: "array"
+              items:
+                type: "string"
+              description: "Addresses that receive the result email; entered in the modal."
+            start_date:
+              type: "string"
+              description: "Export only; sent only when not empty (the UI passes empty, so never sent)."
+            end_date:
+              type: "string"
+              description: "Export only; same as start_date."
+            store_id:
+              type: "string"
+              description: "Store id (`POST /api/v1/users/store/list` user_id) as a string."
+            type:
+              type: "string"
+              description: "import only: the picked entity (combined, category, product, variant, modifier, modifier_item, upsell, bundle, deal)"
+          required:
+            - "store_id"
+        config:
+          type: "object"
+          properties:
+            priority:
+              type: "string"
+              description: "\"high\"."
+            timeout:
+              type: "integer"
+              description: "600 (seconds)."
+      required:
+        - "name"
+        - "type"
+    ConsoleStartAStoreImportOrExportResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+  responses:
+    BadRequest:
+      description: "Invalid input (INVALID_INPUT, VALIDATION_FAILED, MISSING_REQUIRED_FIELD). Field errors are in error.details."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: "Resource not found (RESOURCE_NOT_FOUND)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: "No token, or an expired or invalid token. The gateway answers before the service, with {error}. Refresh the token and retry once."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EdgeError"
+          example:
+            error: "authorization required (Bearer token or API key)"
