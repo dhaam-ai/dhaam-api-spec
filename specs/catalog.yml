@@ -15,6 +15,20 @@ tags:
     description: Product (item) create, get, update and list (store setup, test data).
   - name: catalog-customer-browse
     description: Item list calls made by the customer app.
+  - name: "catalog-console-menu"
+    description: "Console: menus, the categories and items in a menu, menu schedules and assignment."
+  - name: "catalog-console-store"
+    description: "Console: stores, store profile and store settings."
+  - name: "catalog-console-settings"
+    description: "Console: general settings and tax rules."
+  - name: "catalog-console-outlet"
+    description: "Console: outlets, outlet settings and hours, holidays, regions and geofences."
+  - name: "catalog-console-catalogue"
+    description: "Console: categories, products, variants, modifiers, upsells, bundles, images, import and export."
+  - name: "catalog-console-promo"
+    description: "Console: promotions and discounts, and what they apply to."
+  - name: "catalog-console-orders"
+    description: "Console: order list, details, status updates, quote and create."
 security:
   - bearerAuth: []
 components:
@@ -79,6 +93,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
   schemas:
     ErrorResponse:
       type: object
@@ -345,14 +365,713 @@ components:
       description: Shape of the created item response is not enumerated here.
       additionalProperties: true
       x-todo: 'Create response body for POST /item is not verified in this file. Only the status code (200) and envelope are confirmed.'
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleUploadFileResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "string"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleListCategoriesRequest:
+      type: "object"
+      properties:
+        filters:
+          type: "object"
+          properties:
+            menu_id:
+              type: "integer"
+              description: "saved menu id; not sent for a menu not saved yet"
+            is_map:
+              type: "boolean"
+              description: "menu view sends true (only categories in the menu)"
+            outlet_id:
+              type: "integer"
+              description: "outlet selected in the menu view"
+            search_text:
+              type: "string"
+              description: "Add Items search; \"\" for a menu not saved yet"
+            business_category_id:
+              type: "integer"
+              description: "Business Category filter; id from `GET /api/v1/catalog/business-categories`; sent only when picked"
+        limit:
+          type: "integer"
+          description: "console sends 25"
+        current_page:
+          type: "integer"
+          description: "1-based"
+        previous_page:
+          type: "integer"
+          description: "current_page - 1"
+        owner_id:
+          type: "integer"
+          description: "store id; not sent for Outlet users"
+        is_want_only_items:
+          type: "boolean"
+          description: "leaf picker only: true"
+        is_want_leaf_category:
+          type: "boolean"
+          description: "leaf picker only: true = only categories without sub-categories (products can be mapped only there)"
+    ConsoleListCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              category_id:
+                type: "integer"
+              category_uuid:
+                type: "string"
+                format: "uuid"
+              category_name:
+                type: "string"
+              has_children:
+                type: "boolean"
+              has_products:
+                type: "boolean"
+              is_map:
+                type: "boolean"
+              is_enabled:
+                type: "boolean"
+              promo_ids:
+                type: "array"
+                items: {}
+              sub_categories:
+                type: "array"
+                items: {}
+        meta:
+          type: "object"
+          properties:
+            total_count:
+              type: "integer"
+    ConsoleGetACategoryWithItsSubCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            sub_categories:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  category_id:
+                    type: "integer"
+                  category_uuid:
+                    type: "string"
+                    format: "uuid"
+                  category_name:
+                    type: "string"
+                  image:
+                    type: "string"
+                  is_enabled:
+                    type: "boolean"
+                  is_map:
+                    type: "boolean"
+                  has_children:
+                    type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleEnableOrDisableACategoryRequest:
+      type: "object"
+      properties:
+        category_uuid:
+          type: "string"
+          format: "uuid"
+          description: "`POST /api/v1/catalog/category/list` data[].category_uuid"
+        is_enabled:
+          type: "boolean"
+          description: "new state"
+      required:
+        - "category_uuid"
+        - "is_enabled"
+    ConsoleEnableOrDisableACategoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleListBusinessCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              id:
+                type: "integer"
+              name:
+                type: "string"
+    ConsoleApproveAllPendingAndRejectedProductsRequest:
+      type: "object"
+      properties:
+        owner_id:
+          type: "integer"
+          description: "Numeric store id (`GET /api/v1/users/store` data.user_id)."
+        entity_types:
+          type: "array"
+          items:
+            type: "integer"
+          description: "Always [1, 2]."
+        status:
+          type: "integer"
+          description: "Always 3 (approved)."
+        store_id:
+          type: "string"
+          format: "uuid"
+          description: "Store uuid."
+        filters:
+          type: "object"
+          properties:
+            status:
+              type: "array"
+              items:
+                type: "integer"
+              description: "Always [1, 2] (pending and rejected)."
+      required:
+        - "owner_id"
+        - "status"
+    ConsoleApproveAllPendingAndRejectedProductsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleGetCatalogueConfigsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            entity_types:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  code:
+                    type: "string"
+            category_types:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  code:
+                    type: "string"
+    ConsoleAddASubCategoryUnderACategoryRequest:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          description: "always \"child\""
+        category_name:
+          type: "string"
+          description: "same name rules as `POST /api/v1/catalog/category`"
+        category_name_lang:
+          type: "object"
+          properties:
+            en:
+              type: "string"
+              description: "UI also sends hi with the same text"
+        category_type:
+          type: "integer"
+          description: "UI sends 2"
+        description:
+          type: "string"
+          description: "at most 1000 chars or 500 words"
+        description_lang:
+          type: "object"
+          properties:
+            en:
+              type: "string"
+              description: "UI also sends hi"
+        thumb_url:
+          type: "string"
+          description: "image URL from `POST /api/v1/catalog/upload-to-s3` or \"\""
+        image:
+          type: "string"
+          description: "image URL from `POST /api/v1/catalog/upload-to-s3` or \"\""
+        has_children:
+          type: "boolean"
+          description: "true when the form adds a deeper level"
+        has_products:
+          type: "boolean"
+          description: "true when product_ids is sent"
+        sequence:
+          type: "integer"
+          description: "staging: highest sibling sequence + 1, read from `GET /api/v1/catalog/category/{category_uuid}` on the parent (1 when it has no children)"
+        owner_id:
+          type: "integer"
+          description: "Admin/Manager: picked store's user_id; Merchant: leave out"
+        product_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "Approved product item_ids (`POST /api/v1/catalog/item/list`, filters.status 3)"
+        tag_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "staging: Task tag ids (`GET /api/v1/catalog/item/tags`, tag_type 2)"
+        sub_categories:
+          type: "array"
+          items:
+            type: "object"
+          description: "UI sends []"
+      required:
+        - "type"
+        - "category_name"
+        - "category_type"
+    ConsoleAddASubCategoryUnderACategoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleEditACategoryRequest:
+      type: "object"
+      properties:
+        category_name:
+          type: "string"
+          description: "same name rules as `POST /api/v1/catalog/category`"
+        category_name_lang:
+          type: "object"
+          properties:
+            en:
+              type: "string"
+              description: "same as category_name"
+        description:
+          type: "string"
+          description: "at most 1000 chars or 500 words"
+        description_lang:
+          type: "object"
+          properties:
+            en:
+              type: "string"
+              description: "same as description"
+        image:
+          type: "string"
+          description: "URL from `POST /api/v1/catalog/upload-to-s3`, or \"\" to clear"
+        tag_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "staging: Task tag ids (`GET /api/v1/catalog/item/tags`, tag_type 2); [] clears"
+      required:
+        - "category_name"
+    ConsoleEditACategoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleAssignCategoryBusinessCategoriesRequest:
+      type: "object"
+      properties:
+        business_categories:
+          type: "array"
+          items:
+            type: "integer"
+          description: "ids from `GET /api/v1/catalog/business-categories`; the UI keeps Update disabled until at least one is ticked"
+        unlinked_business_categories:
+          type: "array"
+          items:
+            type: "integer"
+          description: "ids that were unticked"
+      required:
+        - "business_categories"
+    ConsoleAssignCategoryBusinessCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDuplicateACategoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleReorderCategoriesRequest:
+      type: "object"
+      properties:
+        request:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              category_uuid:
+                type: "string"
+                format: "uuid"
+                description: "from `POST /api/v1/catalog/category/list` or `GET /api/v1/catalog/category/{category_uuid}`"
+              sequence:
+                type: "integer"
+                description: "1..n"
+            required:
+              - "category_uuid"
+              - "sequence"
+          description: "the whole list of that level in the new order; sent only when the order changed"
+      required:
+        - "request"
+    ConsoleReorderCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDeleteACategoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleUndoACategoryDeleteRequest:
+      type: "object"
+    ConsoleUndoACategoryDeleteResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDeleteAllCategoriesOfAStoreRequest:
+      type: "object"
+      properties:
+        entity_type:
+          type: "integer"
+          description: "category type id from `GET /api/v1/catalog/configs` (category_types code \"product\", 2)"
+        owner_id:
+          type: "integer"
+          description: "sent for every role: picked store's user_id, or the Merchant's own user id"
+      required:
+        - "entity_type"
+        - "owner_id"
+    ConsoleDeleteAllCategoriesOfAStoreResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleListCatalogueTagsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              id:
+                type: "integer"
+              tag_name:
+                type: "string"
+              tag_type:
+                type: "integer"
+    ConsoleGetItemTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              id:
+                type: "integer"
+              name:
+                type: "string"
+              type:
+                type: "string"
+              image:
+                type: "string"
+              item_template_attributes:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                    attribute_name:
+                      type: "string"
+                    attribute_value:
+                      type: "string"
+    ConsoleSaveItemTemplateRequest:
+      type: "object"
+      properties:
+        templates:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              name:
+                type: "string"
+                description: "block title"
+              type:
+                type: "string"
+                description: "list, tag, detail or media"
+              sequence:
+                type: "integer"
+                description: "1..n"
+              image:
+                type: "string"
+                description: "media blocks: URL from `POST /api/v1/catalog/upload-to-s3`"
+              attributes:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    attribute_name:
+                      type: "string"
+                      description: "row label"
+                    attribute_value:
+                      type: "string"
+                      description: "row value (\"\" for list rows)"
+                    sequence:
+                      type: "integer"
+                      description: "1..n"
+                  required:
+                    - "attribute_name"
+                    - "sequence"
+            required:
+              - "name"
+              - "type"
+              - "sequence"
+          description: "every block on the form, in order"
+      required:
+        - "templates"
+    ConsoleSaveItemTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleReorderLinkedItemsRequest:
+      type: "object"
+      properties:
+        item_id:
+          type: "integer"
+          description: "the parent item's item_id (`POST /api/v1/catalog/item/list`)"
+        entity_type:
+          type: "integer"
+          description: "the parent's entity type id (`GET /api/v1/catalog/configs`)"
+        sub_entity_type:
+          type: "integer"
+          description: "kind of the linked children: 1 product, 2 modifier, 3 modifier group, 4 upsell, 7 bundle"
+        request:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              item_ref_id:
+                type: "integer"
+                description: "child item_id"
+              sequence:
+                type: "integer"
+                description: "1..n in list order"
+              customize_id:
+                type: "integer"
+                description: "the child's customize_id, or null"
+            required:
+              - "item_ref_id"
+              - "sequence"
+          description: "children in the new order"
+      required:
+        - "item_id"
+        - "request"
+    ConsoleReorderLinkedItemsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleTurnAnItemLiveOrOffRequest:
+      type: "object"
+      properties:
+        item_uuid:
+          type: "string"
+          format: "uuid"
+          description: "from `POST /api/v1/catalog/item/list`"
+        is_active:
+          type: "integer"
+          description: "1 live, 0 off"
+      required:
+        - "item_uuid"
+        - "is_active"
+    ConsoleTurnAnItemLiveOrOffResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleApproveOrRejectItemsRequest:
+      type: "object"
+      properties:
+        item_uuids:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+          description: "1 to 500 uuids of Pending items (`POST /api/v1/catalog/item/list` with filters.status 1)"
+        status:
+          type: "integer"
+          description: "3 approve, 2 reject"
+        status_reason:
+          type: "string"
+          description: "required (non-empty) when status is 2; must be left out when status is 3"
+      required:
+        - "item_uuids"
+        - "status"
+    ConsoleApproveOrRejectItemsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDuplicateAnItemRequest:
+      type: "object"
+      properties:
+        category_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "product: category_id of the product's categories (`POST /api/v1/catalog/item/list` data[].categories)"
+        product_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "other kinds: item_id of the linked products"
+    ConsoleDuplicateAnItemResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDeleteAnItemResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleUndoAnItemDeleteRequest:
+      type: "object"
+    ConsoleUndoAnItemDeleteResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleDeleteAllItemsOfOneKindRequest:
+      type: "object"
+      properties:
+        entity_type:
+          type: "integer"
+          description: "the tab's entity type id from `GET /api/v1/catalog/configs`"
+        owner_id:
+          type: "integer"
+          description: "sent for every role: picked store's user_id, or the Merchant's own user id"
+      required:
+        - "entity_type"
+        - "owner_id"
+    ConsoleDeleteAllItemsOfOneKindResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleMapAnItemToCategoriesRequest:
+      type: "object"
+      properties:
+        link_category_uuids:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+          description: "modal: every ticked category; only leaf categories (no sub-categories) can be ticked; [] after a confirm removes all"
+        unlink_categories:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+          description: "category uuids that were unticked"
+      required:
+        - "link_category_uuids"
+    ConsoleMapAnItemToCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleMapAProductToBusinessCategoriesRequest:
+      type: "object"
+      properties:
+        item_id:
+          type: "integer"
+          description: "the same product's item_id"
+        link_business_categories:
+          type: "array"
+          items:
+            type: "integer"
+          description: "ticked ids from `GET /api/v1/catalog/business-categories`"
+        unlink_business_categories:
+          type: "array"
+          items:
+            type: "integer"
+          description: "unticked ids"
+      required:
+        - "item_id"
+    ConsoleMapAProductToBusinessCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+    ConsoleResetAnItemsCustomizationsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            message:
+              type: "string"
+            reset_count:
+              type: "integer"
 paths:
   /api/v1/catalog/category:
     post:
-      tags: [catalog-setup-category]
+      tags: [catalog-setup-category, catalog-console-catalogue]
       operationId: catalog_createCategory
       summary: Create a category
       description: >-
         Creates a category for the tenant from the request body. Also accepts sub_categories, product_ids and tag_ids (not documented here). Call before creating items that map to it.
+
+        Console use (staging):
+
+        - Category tab, Add Category modal, Save: one root category, optionally with up to three nested sub-category levels and products on the deepest level (Catalogue > Categories).
+
+        - Body fields the console sends: type (string, required); category_name (string, required); category_name_lang.en (string); category_type (integer, required); description (string); description_lang.en (string); image (string); has_children (boolean); has_products (boolean); sequence (integer); owner_id (integer); business_category_id (integer[]); product_ids (integer[]); tag_ids (integer[]); sub_categories (object[]).
+
+        - Response fields the console reads: success.
+
+        - Writes to the picked store's catalogue (not a shared master catalogue).
+
+        - Order: upload the image with `POST /api/v1/catalog/upload-to-s3` first and pass its data URL; get product ids from `POST /api/v1/catalog/item/list` and business category ids from `GET /api/v1/catalog/business-categories`.
+
+        - Changed on staging: each level can carry tag_ids (Task tags).
+
+        - Console source: dh-catalogue-react staging (a73dadb).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
@@ -395,11 +1114,31 @@ paths:
           $ref: '#/components/responses/InternalError'
   /api/v1/catalog/item:
     post:
-      tags: [catalog-setup-product]
+      tags: [catalog-setup-product, catalog-console-catalogue]
       operationId: catalog_createItem
       summary: Create a product (item)
       description: >-
         Creates an item. This file documents the product path only (entity_type 1). Map the item to a category separately before it is shown to shoppers. Tax IDs are product-only and are not used here.
+
+        Console use (staging):
+
+        - Products tab Add New / Add Product modal, and the create forms of the Variants, Modifier, Modifier Group, Upsell, Bundle and Deals tabs. entity_type selects the kind (Catalogue > Create and edit items).
+
+        - Body fields the console sends: item_name (string, required); entity_type (integer, required); plu (string, required); owner_id (integer); item_name_lang (object); description (string); image (string); thumb_url (string); multi_image (string[]); pricing.price (number, required); pricing.cost_price (number); pricing.mrp (number); pricing.region_id (integer); sku (string); is_veg (integer); min_qty (integer); max_qty (integer); prepration_time (integer); inventor_enabled (integer); available_qty (integer); inventory_count (integer); is_active (integer); is_item_linkable (integer); charge_tax (integer); tax_ids (integer[]); tags (object[]); search_tags (string[]); user_tags (object[]); category_uuids (string[]); business_category_ids (integer[]); modifier_groups (object[]); upsells (object[]); products (object[]); modifiers (object[]); bundles (object[]); label (string); min_option (integer); max_option (integer); is_multi_select (integer); unlinked_products (object[]).
+
+        - Response fields the console reads: data.item_uuid, data.item_id.
+
+        - Writes to the picked store's catalogue (not a shared master catalogue). The item reaches the customer shop site only through a menu.
+
+        - With admin approval on (`POST /api/v1/catalog/item/list` meta.is_admin_approval), new products and modifiers start Pending (status 1) until an Admin approves them with `PUT /api/v1/catalog/item/status`.
+
+        - Order: `POST /api/v1/catalog/upload-to-s3` for images, `POST /api/v1/catalog/category/list` leaf picker for category_uuids, `GET /api/v1/catalog/item/tags`/`GET /api/v1/users/user-tags` for tags, `GET /api/v1/extensions/tax/product-taxes` for tax_ids, `POST /api/v1/catalog/item/list` for linked products/modifiers.
+
+        - Changed on staging: product body gains user_tags and tax_ids; cost price is validated when given.
+
+        - The console re-lists with `POST /api/v1/catalog/item/list` after a create. Send an empty item_name or no plu; expect 400.
+
+        - Console source: dh-catalogue-react staging (a73dadb).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
@@ -443,10 +1182,10 @@ paths:
           $ref: '#/components/responses/InternalError'
   /api/v1/catalog/item/{id}:
     get:
-      tags: [catalog-setup-product]
+      tags: [catalog-setup-product, catalog-console-menu, catalog-console-catalogue]
       operationId: catalog_getItem
       summary: Get an item by UUID
-      description: Returns one item. Optional menu_id and outlet_id scope the returned data.
+      description: "Returns one item. Optional menu_id and outlet_id scope the returned data.\n\nConsole use (staging):\n- Expanding a product in the menu view, the create list or the multi-select panel; the deal dialog in the preview; fetching variant/deal sub-products on Add Items save when the list did not carry them (Menu > Add items and menu view lookups).\n- Select a product, variant, modifier, group, upsell, bundle or deal in a list (right panel), or open its Edit form (Catalogue > Item lists (all tabs)).\n- The console calls it as GET /api/v1/catalog/item/{item_uuid}.\n- Query parameters the console sends: menu_id, outlet_id.\n- Response fields the console reads: data.products[], data.products[].modifier_groups, data.bundles[].products[], data.upsells[], data.modifier_groups[], data.item_id, data.item_uuid, data.item_name, data.description, data.pricing.price, data.pricing.cost_price, data.image, data.multi_image, data.thumb_url, data.sku, data.tags, data.search_tags, data.user_tags, data.is_veg, data.is_active, data.is_item_linkable, data.prepration_time, data.min_qty, data.max_qty, data.available_qty, data.inventory_count, data.inventor_enabled, data.categories, data.modifier_groups, data.upsells, data.products.\n- Side effect: none (read only).\n- On staging the create screen and the preview skip this call when `POST /api/v1/catalog/item/list` already returned the detail.\n- Console source: dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572)."
       parameters:
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/ItemMenuIdQuery'
@@ -477,10 +1216,10 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     put:
-      tags: [catalog-setup-product]
+      tags: [catalog-setup-product, catalog-console-catalogue]
       operationId: catalog_updateItem
       summary: Update an item
-      description: Updates the fields sent in the body for an existing item. Omitted fields are left unchanged.
+      description: "Updates the fields sent in the body for an existing item. Omitted fields are left unchanged.\n\nConsole use (staging):\n- Save on the edit form of a product or any other kind; inline name/price edit in the Category tab products table; modifier-group and upsell link edits from the product page (Catalogue > Create and edit items).\n- The console calls it as PUT /api/v1/catalog/item/{item_uuid}.\n- Body fields the console sends: (all `POST /api/v1/catalog/item` fields) (object); item_name (string, required); pricing.price (number); tax_ids (integer[]); owner_id (integer).\n- Response fields the console reads: success, error.message.\n- Writes to the picked store's catalogue; for an item on a live menu, name, price and availability change what customers see on the customer shop site.\n- The product form sends a new random plu on every save; compare plu before and after.\n- Changed on staging: product body gains user_tags and tax_ids.\n- Console source: dh-catalogue-react staging (a73dadb)."
       parameters:
         - $ref: '#/components/parameters/ItemId'
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -523,7 +1262,7 @@ paths:
           $ref: '#/components/responses/InternalError'
   /api/v1/catalog/item/list:
     post:
-      tags: [catalog-setup-product, catalog-customer-browse]
+      tags: [catalog-setup-product, catalog-customer-browse, catalog-console-menu, catalog-console-store, catalog-console-catalogue, catalog-console-orders]
       operationId: catalog_listItems
       summary: List items with pagination and filters
       description: >-
@@ -536,6 +1275,38 @@ paths:
         400 INVALID_INPUT "owner_id (store id) is required for the item list". Merchant and outlet logins may omit
         owner_id, because the store is taken from the login. There is no tenant-wide item list. meta.total_count is
         exact.
+
+        Console use (staging):
+
+        - Right pane of the menu view (page 1, scroll, refresh), the menu preview, and the Add Items dialog (list and product search) (Menu > Add items and menu view lookups).
+
+        - Catalog & Checkout: turning 'Admin approval for products' off opens a modal listing the store's pending and rejected products (two lists, each paged) (Store > Scheduling & Operations / Catalog & Checkout).
+
+        - Products tab list (search, paging, status chips); products of a category in the Category tab; Variants, Modifier, Modifier Group, Upsell, Bundle and Deals tabs; item pickers inside the forms; Pending approval modal (Catalogue > Item lists (all tabs)).
+
+        - Create Order product picker: open, search, infinite scroll. Loads on open for Outlet users (and users without order.outlet_id.read), otherwise after a store is picked (Orders > Create order).
+
+        - Body fields the console sends: filters.menu_id (integer); filters.category_id (integer); filters.status (integer); filters.is_map (boolean); filters.outlet_id (integer); filters.search_text (string); limit (integer); current_page (integer); previous_page (integer); owner_id (integer); entity_types (integer[]); is_want_only_items (boolean); store_id (uuid); filters.business_category_id (integer); filters.modifier_id (integer); filters.exclude_with_modifier_groups (boolean); start_time (date-time); end_time (date-time).
+
+        - Response fields the console reads: data[].item_id, data[].item_uuid, data[].item_name, data[].entity_type, data[].entity_type_name, data[].is_map, data[].price, data[].cost_price, data[].available_qty, data[].inventory_enable, data[].promo_ids, data[].products, data[].bundles, data[].upsells, data[].modifier_groups, meta.total_count, data[].description, data[].item_description, data[].image, data[].status, data[].is_active, data[].is_item_linkable, data[].sku, data[].tags, data[].categories[].category_id, data[].categories[].category_uuid, data[].business_categories[].id, data[].inventory_count, data[].customized_for, meta.is_admin_approval, data[].plu.
+
+        - Side effect: none (read only).
+
+        - products, bundles, upsells and modifier_groups come back only on the list for a menu not saved yet (staging).
+
+        - item_id feeds `POST /api/v1/menu/mapping-items`, `PUT /api/v1/menu/{menu_uuid}` and `GET /api/v1/menu/default-menu-item`; item_uuid feeds `GET /api/v1/catalog/item/{id}`.
+
+        - The UI fires the pending and the rejected call together when the modal opens.
+
+        - data[].item_uuid is the path id for `GET /api/v1/catalog/item/{id}`, `PUT /api/v1/catalog/item/{id}`, `GET /api/v1/catalog/item/{item_uuid}/template`, `PUT /api/v1/catalog/item/{item_uuid}/template` and `POST /api/v1/catalog/item/{item_uuid}/duplicate` to `POST /api/v1/users/store/activity-logs`; data[].item_id is used in `POST /api/v1/catalog/category` product_ids, `PUT /api/v1/catalog/item/reorder-selected-items` and `POST /api/v1/catalog/item/{item_uuid}/map-with-business-category`.
+
+        - meta.is_admin_approval true turns on status chips and Approve/Reject (`PUT /api/v1/catalog/item/status`). With it off, the Products tab hides Pending and Rejected rows (staging).
+
+        - Send filters.status 4; expect 400 (only 1, 2, 3 are accepted).
+
+        - data[].item_uuid is items[].item_id for `POST /api/v1/orders/quote`.
+
+        - Console source: dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572); dh-order-react staging (6a8a077); dh-store-react staging (3b5c822).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
       requestBody:
@@ -576,3 +1347,1723 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/catalog/upload-to-s3:
+    post:
+      tags:
+        - "catalog-console-menu"
+        - "catalog-console-store"
+        - "catalog-console-settings"
+        - "catalog-console-outlet"
+        - "catalog-console-catalogue"
+        - "catalog-console-promo"
+      operationId: "catalog_consoleUploadFile"
+      summary: "Upload a file (image or import CSV)"
+      description: |-
+        Image field of the Create Menu / Edit Menu form (Menu > Create menu).
+        Profile & Branding: logo, web banner, mobile banner, replace image; Stores page Import: the .csv file before `POST /api/v1/scheduler/tasks` (Store > Profile & Branding).
+        Welcome popup section: uploads the web (desktop) or mobile popup image before the settings are saved (General settings and tax > General settings).
+        Outlets tab, Import: uploads the CSV file; its URL is then sent to the import task (`POST /api/v1/scheduler/tasks`) (Outlet > Location tab).
+        Image field of the category, product, variant, modifier, modifier group, upsell, bundle and deal forms; and step 1 of Bulk Request, Import (the CSV file) (Catalogue > Images and files).
+        Create/Update Promotion form, Basic Setup: "Background image" upload zone (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager, Manager (with image_url.edit), Merchant, Merchant (any signed-in console user who can edit the store), Merchant (own store), Outlet.
+
+        Test notes:
+        - Side effect: stores the file in the media bucket.
+        - The file is sent in this request (no presigned URL); data is the stored file's URL, used as image_url in `POST /api/v1/catalog/menu/create-menu/{status}` or `PUT /api/v1/menu/{menu_uuid}`.
+        - Send a file above 2 MB or a non-image; the UI blocks both, see what the backend does.
+        - The file goes to this API itself (not to a presigned URL); data is the public URL of the stored file.
+        - Side effect: the file becomes publicly readable at the returned URL. Upload only test images.
+        - Ordering: the returned URL is used in `PUT /api/v1/users/store/info` preferences (profile_image_url, web_banner_url[], mobile_banner_url[]) or in `POST /api/v1/scheduler/tasks` payload.file_url; nothing changes for customers until `PUT /api/v1/users/store/info` is saved.
+        - Send a 6 MB file; expect an error. Send a non-image file as image; check whether it is accepted.
+        - The UI treats success false as an error even on HTTP 200.
+        - Side effect: stores the file in the media bucket. The file goes to the server in this form (no presigned URL); data is the stored file's URL.
+        - Nothing changes for customers until the URL is saved with `PUT /api/v1/users/tenant/update` (platform_settings.welcome_popup.image or .mobile_image).
+        - Send a 6 MB file or a GIF; the UI refuses it, check what the server does.
+        - Side effect: stores the file in the media bucket (the server uploads it; no presigned URL). data is the file URL for `POST /api/v1/scheduler/tasks`.
+        - Removed on staging: the Regions tab no longer offers Import, so entity "regions" is no longer sent from this screen.
+        - No presigned URL: the file itself goes to this API as multipart form data, and data in the response is the stored file's URL.
+        - data goes into image / thumb_url / multi_image of `POST /api/v1/catalog/category` to `PUT /api/v1/catalog/category/{category_uuid}`, `POST /api/v1/catalog/item` and `PUT /api/v1/catalog/item/{id}`, or into payload.file_url of the `POST /api/v1/scheduler/tasks` import task.
+        - Send a file over 5 MB; expect an error. Leave out entity or name; expect an error.
+        - Side effect: stores the file in the media bucket; nothing changes for customers until the URL is saved in image_url (`POST /api/v1/marketing/promotions` or `PATCH /api/v1/marketing/promotions/{promo_id}`).
+        - The upload goes straight to this endpoint as multipart (no presigned URL); data is the public URL of the stored image (folder from entity, a random suffix is added, so the same name never overwrites).
+        - Form hint: JPG/PNG under 1 MB, recommended 1440 x 320 px.
+        - Send a file over 5 MB; expect an error response.
+
+        Response fields the console reads: `data`, `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-marketing-react staging (c177e72); dh-menu-react staging (f217572); dh-settings-react staging (95470c8); dh-store-react staging (3b5c822).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-marketing-react staging (c177e72); dh-menu-react staging (f217572); dh-settings-react staging (95470c8); dh-store-react staging (3b5c822)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: "object"
+              properties:
+                image:
+                  type: "string"
+                  format: "binary"
+                  description: "image/*; rejected in the UI above 2 MB; the browser converts it to AVIF (quality 0.8) before upload"
+                entity:
+                  type: "string"
+                  description: "\"menu\""
+                name:
+                  type: "string"
+                  description: "file name, e.g. qa-lunch-menu.avif"
+              required:
+                - "image"
+                - "entity"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUploadFileResponse"
+              example:
+                success: true
+                data: "https://media.example.com/menu/qa-lunch-menu.avif"
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/category/list:
+    post:
+      tags:
+        - "catalog-console-menu"
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleListCategories"
+      summary: "List categories"
+      description: |-
+        Left pane of the menu view (load, scroll, refresh after promo changes or update) and the category list of the Add Items dialog (load, scroll, search) (Menu > Add items and menu view lookups).
+        Category tab: root categories of the tree, search, paging, page size, Business Category filter, refresh after every change. Product form and Map with category modal: leaf category picker (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - category_uuid feeds `GET /api/v1/catalog/category/{category_uuid}`; category_id feeds `POST /api/v1/menu/mapping-items`, `POST /api/v1/catalog/item/list`, `PUT /api/v1/menu/update-menu-category` and `PUT /api/v1/menu/reorder-menu-category`.
+        - data[].category_uuid is the path id for `GET /api/v1/catalog/category/{category_uuid}` and `PUT /api/v1/catalog/category/{parent_category_uuid}/sub-category` to `POST /api/v1/catalog/category/{category_uuid}/undo`; data[].category_id is used in `POST /api/v1/catalog/item/list` filters.category_id and `POST /api/v1/catalog/item/{item_uuid}/duplicate`.
+
+        Response fields the console reads: `data[].category_id`, `data[].category_uuid`, `data[].category_name`, `data[].has_children`, `data[].has_products`, `data[].is_map`, `data[].is_enabled`, `data[].promo_ids`, `data[].sub_categories`, `meta.total_count`, `data[].description`, `data[].image`, `data[].sequence`, `data[].business_categories[].id`, `data[].tag_ids`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleListCategoriesRequest"
+            examples:
+              add_items_and_menu_view_lookups:
+                summary: "Left pane of the menu view (load, scroll, refresh after promo changes or update) and the category list of the Add Items dialog (load, scroll, search)."
+                value:
+                  filters:
+                    menu_id: 501
+                    is_map: true
+                    outlet_id: 3001
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  owner_id: 2001
+              add_items_for_a_menu_not_saved_yet_searc:
+                summary: "Add Items for a menu not saved yet (search)"
+                value:
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  owner_id: 2001
+                  filters:
+                    search_text: "wra"
+              add_items_for_a_saved_menu:
+                summary: "Add Items for a saved menu"
+                value:
+                  filters:
+                    menu_id: 501
+                    search_text: ""
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  owner_id: 2001
+              categories:
+                summary: "Category tab: root categories of the tree, search, paging, page size, Business Category filter, refresh after every change. Product form and Map with category modal: leaf category picker."
+                value:
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  filters:
+                    search_text: ""
+                  owner_id: 2001
+              filter_by_business_category_and_search:
+                summary: "Filter by business category and search"
+                value:
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  filters:
+                    search_text: "Hot"
+                    business_category_id: 12
+                  owner_id: 2001
+              leaf_category_picker_product_form:
+                summary: "Leaf category picker (product form)"
+                value:
+                  limit: 5
+                  current_page: 1
+                  previous_page: 0
+                  is_want_only_items: true
+                  is_want_leaf_category: true
+                  filters:
+                    search_text: ""
+                  owner_id: 2001
+              merchant_no_owner_id:
+                summary: "Merchant (no owner_id)"
+                value:
+                  limit: 25
+                  current_page: 1
+                  previous_page: 0
+                  filters:
+                    search_text: ""
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListCategoriesResponse"
+              example:
+                success: true
+                data:
+                  - category_id: 45
+                    category_uuid: "00000000-0000-4000-8000-000000000903"
+                    category_name: "Wraps"
+                    has_children: true
+                    has_products: true
+                    is_map: true
+                    is_enabled: true
+                    promo_ids: []
+                    sub_categories: []
+                meta:
+                  total_count: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/category/{category_uuid}:
+    get:
+      tags:
+        - "catalog-console-menu"
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleGetACategoryWithItsSubCategories"
+      summary: "Get a category with its sub-categories"
+      description: |-
+        Expanding a category in the menu view, the menu preview, the category manager and the Add Items dialog (Menu > Add items and menu view lookups).
+        Category tree: expand a category, Expand all, refresh after a change, the products panel of a parent category; and before adding a sub-category (`PUT /api/v1/catalog/category/{parent_category_uuid}/sub-category`) to place it after its siblings (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+
+        Response fields the console reads: `data.sub_categories[].category_id`, `data.sub_categories[].category_uuid`, `data.sub_categories[].category_name`, `data.sub_categories[].image`, `data.sub_categories[].is_enabled`, `data.sub_categories[].is_map`, `data.sub_categories[].has_children`, `data.category_uuid`, `data.category_id`, `data.has_products`, `data.tag_ids`, `data.sub_categories[].description`, `data.sub_categories[].sequence`, `data.sub_categories[].tag_ids`, `data.sub_categories[].sub_categories`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "`POST /api/v1/catalog/category/list` data[].category_uuid"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000903"
+        - name: "menu_id"
+          in: "query"
+          required: false
+          description: "saved menu id; not sent for a menu not saved yet"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "outlet selected in the menu view"
+          schema:
+            type: "integer"
+            example: "3001"
+        - name: "store_id"
+          in: "query"
+          required: false
+          description: "sent only by the Add Items dialog for a saved menu"
+          schema:
+            type: "integer"
+            example: "2001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetACategoryWithItsSubCategoriesResponse"
+              example:
+                success: true
+                data:
+                  sub_categories:
+                    - category_id: 46
+                      category_uuid: "00000000-0000-4000-8000-000000000904"
+                      category_name: "Veg Wraps"
+                      image: ""
+                      is_enabled: true
+                      is_map: true
+                      has_children: false
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleEditACategory"
+      summary: "Edit a category"
+      description: |-
+        Category tree, Edit: name, description, image and (staging) Task tags. On staging the same Save also links or unlinks products of a leaf category through `POST /api/v1/catalog/item/{item_uuid}/map-with-category` (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Writes to the picked store's catalogue; renaming a category on a live menu can change what customers see on the customer shop site.
+        - Changed on staging: body gains tag_ids. For a leaf category (no sub-categories) the edit form first loads its products with `POST /api/v1/catalog/item/list` (filters.category_id) and on Save sends one `POST /api/v1/catalog/item/{item_uuid}/map-with-category` per product added or removed.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/category/list` or `GET /api/v1/catalog/category/{category_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000917"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleEditACategoryRequest"
+            example:
+              category_name: "Coffee"
+              category_name_lang:
+                en: "Coffee"
+              description: "Espresso based drinks"
+              description_lang:
+                en: "Espresso based drinks"
+              image: "https://files.example.com/catalog/coffee.avif"
+              tag_ids:
+                - 41
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleEditACategoryResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/enable-disable:
+    put:
+      tags:
+        - "catalog-console-menu"
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleEnableOrDisableACategory"
+      summary: "Enable or disable a category"
+      description: |-
+        Create Menu, selected-items panel: category Edit dialog, visible toggle (Menu > Add items and menu view lookups).
+        Category tree, Active/Inactive toggle (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: writes to the master catalog (the category itself, not only this menu); it changes what customers see on the customer shop site in every menu that uses the category. Switch it back after the test.
+        - Needs the menu_category.visible.edit permission in the console.
+        - Deactivates the category; when it is on a live menu this changes what customers see on the customer shop site. Re-enable after the test.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleEnableOrDisableACategoryRequest"
+            examples:
+              add_items_and_menu_view_lookups:
+                summary: "Create Menu, selected-items panel: category Edit dialog, visible toggle."
+                value:
+                  category_uuid: "00000000-0000-4000-8000-000000000903"
+                  is_enabled: false
+              enable_again:
+                summary: "Enable again"
+                value:
+                  category_uuid: "00000000-0000-4000-8000-000000000903"
+                  is_enabled: true
+              categories:
+                summary: "Category tree, Active/Inactive toggle."
+                value:
+                  category_uuid: "00000000-0000-4000-8000-000000000917"
+                  is_enabled: false
+              enable_again_2:
+                summary: "Enable again"
+                value:
+                  category_uuid: "00000000-0000-4000-8000-000000000917"
+                  is_enabled: true
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleEnableOrDisableACategoryResponse"
+              example:
+                success: true
+                data: {}
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/business-categories:
+    get:
+      tags:
+        - "catalog-console-store"
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleListBusinessCategories"
+      summary: "Business categories (catalog list)"
+      description: |-
+        Profile & Branding: called only when `GET /api/v1/users/business-categories/list` does not answer 2xx (Store > Profile & Branding).
+        Category tab load and store change, the Business Category filter, the product form and the Map with business category modal (Catalogue > Page and lookups).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Only used when `GET /api/v1/users/business-categories/list` fails; the UI accepts id/name here and category_id/category_name from `GET /api/v1/users/business-categories/list`.
+        - The ids are used in `POST /api/v1/catalog/category/list` filters.business_category_id, `POST /api/v1/catalog/category` business_category_id, `PUT /api/v1/catalog/category/{category_uuid}/assign-business-category` and `POST /api/v1/catalog/item/{item_uuid}/map-with-business-category`.
+
+        Response fields the console reads: `data[].id`, `data[].name`, `data[].category_id`, `data[].category_name`.
+
+        Console source: dh-catalogue-react staging (a73dadb); dh-store-react staging (3b5c822).
+      x-source-commit: "dh-catalogue-react staging (a73dadb); dh-store-react staging (3b5c822)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "owner_id"
+          in: "query"
+          required: false
+          description: "Admin only: the picked store's user_id (`POST /api/v1/users/store/list` data[].user_id). Other roles send no query."
+          schema:
+            type: "integer"
+            example: "2001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListBusinessCategoriesResponse"
+              example:
+                success: true
+                data:
+                  - id: 12
+                    name: "Pizza"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/bulk-status:
+    put:
+      tags:
+        - "catalog-console-store"
+      operationId: "catalog_consoleApproveAllPendingAndRejectedProducts"
+      summary: "Approve all pending and rejected products"
+      description: |-
+        Admin approval modal → 'Approve all'; then `POST /api/v1/users/store/settings` saves admin_approval_for_products_enabled false (Store > Scheduling & Operations / Catalog & Checkout).
+
+        Roles that use it in the console: Admin, Manager, Merchant (whoever can change Catalog & Checkout).
+
+        Test notes:
+        - Side effect: approves every pending and rejected product and variant of the store at once; approved products can appear on the customer shop site. There is no undo in the console.
+        - Ordering: the UI only enables 'Approve all' after `POST /api/v1/catalog/item/list` has loaded; on success it calls `POST /api/v1/users/store/settings` with admin_approval_for_products_enabled false.
+
+        Console source: dh-store-react staging (3b5c822).
+      x-source-commit: "dh-store-react staging (3b5c822)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleApproveAllPendingAndRejectedProductsRequest"
+            example:
+              owner_id: 2001
+              entity_types:
+                - 1
+                - 2
+              status: 3
+              store_id: "00000000-0000-4000-8000-000000000901"
+              filters:
+                status:
+                  - 1
+                  - 2
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleApproveAllPendingAndRejectedProductsResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/configs:
+    get:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleGetCatalogueConfigs"
+      summary: "Get catalogue configs (entity type ids)"
+      description: |-
+        Catalogue page load, Variant/Modifier/Bundle/Deals tabs and the Add Category form: the numeric entity type and category type ids used in list, create and bulk-delete bodies (Catalogue > Page and lookups).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+        - The console caches this response in the browser for 5 minutes; a config change can take that long to show in the UI.
+        - The ids feed entity_types in `POST /api/v1/catalog/item/list`, entity_type in `POST /api/v1/catalog/item` and `POST /api/v1/catalog/item/bulk-delete`, and the category type in `POST /api/v1/catalog/category` and `POST /api/v1/catalog/category/bulk-delete`.
+
+        Response fields the console reads: `data.entity_types[].id`, `data.entity_types[].code`, `data.category_types[].id`, `data.category_types[].code`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetCatalogueConfigsResponse"
+              example:
+                success: true
+                data:
+                  entity_types:
+                    - id: 1
+                      code: "product"
+                    - id: 2
+                      code: "modifiers"
+                    - id: 3
+                      code: "modifier_group"
+                    - id: 4
+                      code: "upsell"
+                    - id: 5
+                      code: "deals"
+                    - id: 6
+                      code: "variants"
+                    - id: 7
+                      code: "bundle"
+                  category_types:
+                    - id: 2
+                      code: "product"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/category/{parent_category_uuid}/sub-category:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleAddASubCategoryUnderACategory"
+      summary: "Add a sub-category under a category"
+      description: |-
+        Category tree, "+" icon on a category or sub-category: adds one child category (with products or an empty child list) (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Writes to the picked store's catalogue.
+        - Order: `GET /api/v1/catalog/category/{category_uuid}` on the parent first (the console does this to compute sequence), then this call.
+        - Changed on staging: sequence now places the child after its siblings; tag_ids added.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "parent_category_uuid"
+          in: "path"
+          required: true
+          description: "the parent category, from `POST /api/v1/catalog/category/list` or `GET /api/v1/catalog/category/{category_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000916"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleAddASubCategoryUnderACategoryRequest"
+            example:
+              type: "child"
+              category_name: "Espresso"
+              owner_id: 2001
+              category_name_lang:
+                en: "Espresso"
+                hi: "Espresso"
+              category_type: 2
+              description: ""
+              description_lang:
+                en: ""
+                hi: ""
+              thumb_url: ""
+              image: ""
+              has_children: false
+              has_products: true
+              sequence: 3
+              sub_categories: []
+              product_ids:
+                - 5011
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleAddASubCategoryUnderACategoryResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/{category_uuid}/assign-business-category:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleAssignCategoryBusinessCategories"
+      summary: "Change a category's business categories"
+      description: |-
+        Category tree, Change Business Category: set the business categories linked to a category (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Writes to the picked store's category links.
+        - Send an empty business_categories; expect 400.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/category/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000916"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleAssignCategoryBusinessCategoriesRequest"
+            example:
+              business_categories:
+                - 12
+                - 14
+              unlinked_business_categories:
+                - 9
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleAssignCategoryBusinessCategoriesResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/{category_uuid}/duplicate:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDuplicateACategory"
+      summary: "Duplicate a category"
+      description: |-
+        Category tree, Duplicate (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Creates a copy in the same store's catalogue; delete the copy afterwards (`POST /api/v1/catalog/category/delete/{category_uuid}`).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/category/list` or `GET /api/v1/catalog/category/{category_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000917"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDuplicateACategoryResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/reorder:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleReorderCategories"
+      summary: "Reorder categories"
+      description: |-
+        Category header menu, Re-order (categories or the sub-categories of one parent), Save (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Changes the category order of the store; on a live menu the order customers see can change.
+        - Send sequence 0; expect 400 (sequence is required).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleReorderCategoriesRequest"
+            example:
+              request:
+                - category_uuid: "00000000-0000-4000-8000-000000000918"
+                  sequence: 1
+                - category_uuid: "00000000-0000-4000-8000-000000000916"
+                  sequence: 2
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleReorderCategoriesResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/category/delete/{category_uuid}:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDeleteACategory"
+      summary: "Delete a category"
+      description: |-
+        Category tree, Delete, then confirm (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Destructive: deletes the category (the UI offers Undo for 5 seconds with `POST /api/v1/catalog/category/{category_uuid}/undo`).
+        - Use a category created for the test (`POST /api/v1/catalog/category` or `POST /api/v1/catalog/category/{category_uuid}/duplicate`).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/category/list` or `GET /api/v1/catalog/category/{category_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000917"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteACategoryResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/{category_uuid}/undo:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleUndoACategoryDelete"
+      summary: "Undo a category delete"
+      description: |-
+        Undo in the toast after a category delete, or Restore on a deleted node (Catalogue > Categories).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Restores the category deleted by `POST /api/v1/catalog/category/delete/{category_uuid}`. Needs `POST /api/v1/catalog/category/delete/{category_uuid}` first.
+        - Try it on a category that was never deleted and compare.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "category_uuid"
+          in: "path"
+          required: true
+          description: "the category deleted with `POST /api/v1/catalog/category/delete/{category_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000917"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUndoACategoryDeleteRequest"
+            example: {}
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUndoACategoryDeleteResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/category/bulk-delete:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDeleteAllCategoriesOfAStore"
+      summary: "Delete all categories of a store"
+      description: |-
+        Category header menu, Delete all, then confirm (Catalogue > Categories).
+
+        Roles that use it in the console: Admin (staging UI); Admin, Manager with delete permission (live UI), Merchant.
+
+        Test notes:
+        - Destructive: deletes every category of the store; there is no Undo in the UI. Use a test store only.
+        - Changed on staging: the UI offers Delete all on the Category tab to Admin only.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleDeleteAllCategoriesOfAStoreRequest"
+            example:
+              entity_type: 2
+              owner_id: 2001
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteAllCategoriesOfAStoreResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/tags:
+    get:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleListCatalogueTags"
+      summary: "List catalogue tags (Label and Task tags)"
+      description: |-
+        Product form: focus on Task Tags or Label Tag (fetched once). Category forms (staging): Task tags picker, loaded on open (Catalogue > Create and edit items).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+        - tag_type 1 = Label tags, 2 = Task tags (staff handling, not shown to customers). Task tag ids go to `POST /api/v1/catalog/category`/07/08 tag_ids; whole tag objects go to `POST /api/v1/catalog/item`/20 tags.
+
+        Response fields the console reads: `data[].id`, `data[].tag_name`, `data[].tag_type`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListCatalogueTagsResponse"
+              example:
+                success: true
+                data:
+                  - id: 41
+                    tag_name: "Keep upright"
+                    tag_type: 2
+                  - id: 42
+                    tag_name: "Spicy"
+                    tag_type: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/{item_uuid}/template:
+    get:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleGetItemTemplate"
+      summary: "Get a product's Additional information blocks"
+      description: |-
+        Add New Product page in edit mode: load the Additional information blocks (lists, tags, details, media) (Catalogue > Create and edit items).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+
+        Response fields the console reads: `data[].id`, `data[].name`, `data[].type`, `data[].image`, `data[].item_template_attributes[].id`, `data[].item_template_attributes[].attribute_name`, `data[].item_template_attributes[].attribute_value`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "product uuid from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetItemTemplateResponse"
+              example:
+                success: true
+                data:
+                  - id: 81
+                    name: "Nutrition"
+                    type: "detail"
+                    image: ""
+                    item_template_attributes:
+                      - id: 811
+                        attribute_name: "Calories"
+                        attribute_value: "5 kcal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleSaveItemTemplate"
+      summary: "Save a product's Additional information blocks"
+      description: |-
+        Add New Product page, Save: sent after `POST /api/v1/catalog/item`/`PUT /api/v1/catalog/item/{id}` only when Additional information blocks exist (Catalogue > Create and edit items).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Replaces the product's Additional information in the picked store's catalogue.
+        - Needs the product from `POST /api/v1/catalog/item` first.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "product uuid from `POST /api/v1/catalog/item` or `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleSaveItemTemplateRequest"
+            example:
+              templates:
+                - name: "Ingredients"
+                  type: "list"
+                  sequence: 1
+                  attributes:
+                    - attribute_name: "Arabica beans"
+                      attribute_value: ""
+                      sequence: 1
+                - name: "Nutrition"
+                  type: "detail"
+                  sequence: 2
+                  attributes:
+                    - attribute_name: "Calories"
+                      attribute_value: "5 kcal"
+                      sequence: 1
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleSaveItemTemplateResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/reorder-selected-items:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleReorderLinkedItems"
+      summary: "Reorder the linked items inside an item"
+      description: |-
+        Variant, Modifier, Modifier Group, Upsell, Bundle and Deal forms and the product page modifier/upsell section: drag to reorder the linked child items (Catalogue > Create and edit items).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Changes the order of options inside the item; on a live menu customers see the new order.
+        - Needs a parent item with at least two linked children (`POST /api/v1/catalog/item`).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleReorderLinkedItemsRequest"
+            example:
+              item_id: 7100
+              entity_type: 3
+              sub_entity_type: 2
+              request:
+                - item_ref_id: 7002
+                  sequence: 1
+                  customize_id: null
+                - item_ref_id: 7001
+                  sequence: 2
+                  customize_id: null
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleReorderLinkedItemsResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/enable-disable:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleTurnAnItemLiveOrOff"
+      summary: "Turn an item live or off"
+      description: |-
+        Live toggle on a product, variant, modifier, group, upsell, bundle or deal row, and in the Category tab products table (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Deactivates the item; on a live menu customers stop seeing it on the customer shop site. Turn it back on after the test.
+        - The UI flips the toggle at once and flips it back on error.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleTurnAnItemLiveOrOffRequest"
+            examples:
+              item_row_actions:
+                summary: "Live toggle on a product, variant, modifier, group, upsell, bundle or deal row, and in the Category tab products table."
+                value:
+                  item_uuid: "00000000-0000-4000-8000-000000000901"
+                  is_active: 0
+              turn_live_again:
+                summary: "Turn live again"
+                value:
+                  item_uuid: "00000000-0000-4000-8000-000000000901"
+                  is_active: 1
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleTurnAnItemLiveOrOffResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/status:
+    put:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleApproveOrRejectItems"
+      summary: "Approve or reject items"
+      description: |-
+        Admin only: Approve / Reject on a Pending product or modifier row, or bulk from the Pending approval modal (header menu Approve/Reject) (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Changes the approval status; Rejected products cannot be mapped to a category in the UI. No UI path moves an item back to Pending.
+        - Needs Pending items: create a product with admin approval on (`POST /api/v1/catalog/item`), then list with `POST /api/v1/catalog/item/list` filters.status 1.
+        - Call it with a Merchant token; expect 403.
+
+        Errors seen in the code:
+        - 400: status 2 without status_reason
+        - 400: status_reason sent with status 3
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleApproveOrRejectItemsRequest"
+            examples:
+              item_row_actions:
+                summary: "Admin only: Approve / Reject on a Pending product or modifier row, or bulk from the Pending approval modal (header menu Approve/Reject)."
+                value:
+                  item_uuids:
+                    - "00000000-0000-4000-8000-000000000901"
+                  status: 3
+              reject_with_a_reason:
+                summary: "Reject with a reason"
+                value:
+                  item_uuids:
+                    - "00000000-0000-4000-8000-000000000901"
+                  status: 2
+                  status_reason: "Image does not match the item"
+              bulk_approve_from_the_pending_approval_m:
+                summary: "Bulk approve from the Pending approval modal"
+                value:
+                  item_uuids:
+                    - "00000000-0000-4000-8000-000000000901"
+                    - "00000000-0000-4000-8000-000000000908"
+                  status: 3
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleApproveOrRejectItemsResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/{item_uuid}/duplicate:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDuplicateAnItem"
+      summary: "Duplicate an item"
+      description: |-
+        Row menu, Duplicate on a product, variant, modifier, group, upsell, bundle or deal (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Creates a copy in the same store's catalogue; delete it afterwards (`POST /api/v1/catalog/item/delete/{item_uuid}`).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleDuplicateAnItemRequest"
+            examples:
+              item_row_actions:
+                summary: "Row menu, Duplicate on a product, variant, modifier, group, upsell, bundle or deal."
+                value:
+                  category_ids:
+                    - 302
+              variant_modifier_group_upsell_bundle_or_:
+                summary: "Variant, modifier, group, upsell, bundle or deal"
+                value:
+                  product_ids:
+                    - 5011
+                    - 5012
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDuplicateAnItemResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/delete/{item_uuid}:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDeleteAnItem"
+      summary: "Delete an item"
+      description: |-
+        Row menu, Delete on a product, variant, modifier, group, upsell, bundle or deal, and in the Category tab products table (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Destructive: deletes the item (the UI offers Undo for 5 seconds with `POST /api/v1/catalog/item/{item_uuid}/undo`); on a live menu customers stop seeing it.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteAnItemResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/{item_uuid}/undo:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleUndoAnItemDelete"
+      summary: "Undo an item delete"
+      description: |-
+        Undo in the 5-second toast after deleting a product or any other kind (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Restores the item deleted by `POST /api/v1/catalog/item/delete/{item_uuid}`. Products send {}; the other tabs send no body.
+        - Needs `POST /api/v1/catalog/item/delete/{item_uuid}` first.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "the item deleted with `POST /api/v1/catalog/item/delete/{item_uuid}`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUndoAnItemDeleteRequest"
+            example: {}
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUndoAnItemDeleteResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/bulk-delete:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleDeleteAllItemsOfOneKind"
+      summary: "Delete all items of one kind"
+      description: |-
+        Header menu, Delete all on the Products, Variants, Modifier, Modifier Group, Upsell, Bundle and Deals tabs (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Destructive: deletes every item of that kind in the store; there is no Undo. Use a test store only.
+
+        Response fields the console reads: `success`, `error.message`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleDeleteAllItemsOfOneKindRequest"
+            examples:
+              item_row_actions:
+                summary: "Header menu, Delete all on the Products, Variants, Modifier, Modifier Group, Upsell, Bundle and Deals tabs."
+                value:
+                  entity_type: 1
+                  owner_id: 2001
+              delete_all_upsells:
+                summary: "Delete all upsells"
+                value:
+                  entity_type: 4
+                  owner_id: 2001
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteAllItemsOfOneKindResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/catalog/item/{item_uuid}/map-with-category:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleMapAnItemToCategories"
+      summary: "Map an item to categories"
+      description: |-
+        Products, Variants and Deals tabs: Map with category modal, Save. Staging: also the Category edit form Save, once per product added to or removed from a leaf category (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Changes where the item appears in the store's category tree; on a live menu this can change what customers see.
+        - Changed on staging: also called from the Category edit form.
+
+        Response fields the console reads: `success`, `error.message`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleMapAnItemToCategoriesRequest"
+            examples:
+              item_row_actions:
+                summary: "Products, Variants and Deals tabs: Map with category modal, Save. Staging: also the Category edit form Save, once per product added to or removed from a leaf category."
+                value:
+                  link_category_uuids:
+                    - "00000000-0000-4000-8000-000000000917"
+                  unlink_categories:
+                    - "00000000-0000-4000-8000-000000000920"
+              category_edit_remove_one_product_from_a_:
+                summary: "Category edit: remove one product from a category (staging)"
+                value:
+                  link_category_uuids: []
+                  unlink_categories:
+                    - "00000000-0000-4000-8000-000000000917"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleMapAnItemToCategoriesResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/{item_uuid}/map-with-business-category:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleMapAProductToBusinessCategories"
+      summary: "Map a product to business categories"
+      description: |-
+        Products tab: Map with business category modal, Save (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Test notes:
+        - Writes the product's business-category links in the picked store's catalogue.
+        - Send an item_id that does not match the uuid in the path and compare.
+
+        Response fields the console reads: `success`, `error.message`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "product uuid from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleMapAProductToBusinessCategoriesRequest"
+            example:
+              item_id: 5011
+              link_business_categories:
+                - 14
+              unlink_business_categories:
+                - 9
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleMapAProductToBusinessCategoriesResponse"
+              example:
+                success: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/catalog/item/{item_uuid}/reset-customization:
+    post:
+      tags:
+        - "catalog-console-catalogue"
+      operationId: "catalog_consoleResetAnItemsCustomizations"
+      summary: "Reset an item's customizations (staging only)"
+      description: |-
+        Row menu, Reset Customization (then confirm) on a product, variant, modifier, group, upsell, bundle or deal: removes every customized copy made under the item so it reads its original values again (Catalogue > Item row actions).
+
+        Roles that use it in the console: Admin, Merchant.
+
+        Staging only: on the staging branch, not yet released to production.
+
+        Test notes:
+        - reset_count is how many customized copies were removed; 0 means nothing was customized.
+        - Destructive: deletes the item's customizations (price or option overrides set inside other items); there is no Undo. Calling it on an item without customizations succeeds and changes nothing.
+        - Needs an item that was customized inside a parent (e.g. a modifier given its own price in a modifier group, `POST /api/v1/catalog/item`/`PUT /api/v1/catalog/item/{id}`).
+
+        Response fields the console reads: `data.message`, `data.reset_count`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "item_uuid"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/catalog/item/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleResetAnItemsCustomizationsResponse"
+              example:
+                success: true
+                data:
+                  message: "Item customization reset successfully"
+                  reset_count: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"

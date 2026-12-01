@@ -1,7 +1,8 @@
 # API automation guide
 
 This guide is for QA automation against the DhaamAI public API, imported into Apidog.
-It covers the customer-app flows and the admin setup calls used to create test data.
+It covers the customer-app flows, the admin setup calls used to create test data, and the
+merchant/admin console APIs (see "Console APIs").
 Every host, token and tenant id is a placeholder. Real values belong in the Apidog environment,
 never in this repository.
 
@@ -10,12 +11,15 @@ never in this repository.
 | File | What it is | Import into Apidog |
 |------|------------|--------------------|
 | `specs/openapi.yml` | Merged spec, all in-scope REST operations | Import, OpenAPI/Swagger, upload the file |
-| `specs/auth.yml` | dh-auth: check-user, login, refresh, social callback | Same, or per service |
-| `specs/user_profile.yml` | dh-user-profile: customer OTP and login, profile, addresses, store login and info | Same |
-| `specs/profile.yml` | dh-profile: store creation and outlet setup | Same |
-| `specs/catalog.yml` | dh-catalog-service: admin product setup, item list | Same |
-| `specs/menu.yml` | dh-menu: admin menu setup | Same |
+| `specs/auth.yml` | dh-auth: check-user, login, refresh, social callback, tenant lookup, active countries | Same, or per service |
+| `specs/user_profile.yml` | dh-user-profile: customer OTP and login, profile, addresses, store and admin login; console stores, outlets, regions, geofences, holidays, customers, tenant settings | Same |
+| `specs/profile.yml` | dh-profile: store creation and outlet setup; console manager and outlet login, outlet delete, signup templates | Same |
+| `specs/catalog.yml` | dh-catalog-service: admin product setup, item list; console categories, items of every kind, approval, file upload | Same |
+| `specs/menu.yml` | dh-menu: admin menu setup; console menus, menu categories and items, outlet overrides | Same |
 | `specs/order.yml` | dh-order-api: quote, create, list, detail, cancel, payment modes, customer payment calls | Same |
+| `specs/extensions.yml` | dh-extensions-api: console tax rules (marketplace and store level), tax history | Same |
+| `specs/marketing.yml` | dh-marketing: console promotions, discounts and their scope | Same |
+| `specs/scheduler.yml` | dh-scheduler-service: console import and export tasks | Same |
 | `specs/gateway.yml` | dh-gateway-api: storefront GraphQL, POST `/api/v1/storefront/graphql` | Same |
 | `specs/gateway.graphql` | Served GraphQL schema for the gateway | Import, GraphQL, upload the schema file |
 
@@ -30,6 +34,8 @@ Create one environment per target. Define these variables.
 |----------|-------|-------|
 | `baseUrl` | `https://<public-host>` | The console or shop host for the target environment. Set in Apidog only. |
 | `token` | Bearer token | Set by the login step below. Never commit. |
+| `idToken`, `accessToken`, `refreshToken`, `userId` | Login response values | Set from the login response. Send `idToken` as the bearer `token` on console calls. Never commit. |
+| `password` | Test account password | Synthetic test accounts only. Apidog environment only. |
 | `tenantId` | Tenant id or uuid used by the test account | [TK: confirm which identifier the test tenant uses; see "Known gaps"]. |
 | `customerPhone`, `customerOtp` | Test customer identifiers | Held in the Apidog environment only. |
 
@@ -59,6 +65,31 @@ in each file is `{{baseUrl}}`, so requests resolve against the environment's `ba
    [TK: lead to confirm this is the admin setup account type. The dh-auth
    `POST /api/v1/auth/login` is a separate merchant login.]
 4. Renew: `POST /api/v1/auth/refresh` with the refresh token. Use it when a call returns 401.
+
+### Console sign-in (admin, merchant, manager, outlet)
+
+All console APIs take the **ID token** of a console login as `Authorization: Bearer {{token}}`.
+The tenant, user and role come from the token. Do not send `X-Tenant-Id`, `X-User-Id` or
+`X-Role` headers; the gateway removes them and sets its own.
+
+1. `POST /api/v1/auth/tenant-by-domain` with the console hostname (no scheme). Keep
+   `data.tenant_id` as `tenantId`.
+2. `POST /api/v1/auth/check-user` with `identifier` (the email), `identifier_type` `email` and
+   `tenant_id`. `data.roles[].role_id` lists the roles the account has.
+3. Log in with **email** and password for the account's role:
+
+   | Role | Login | operationId |
+   |------|-------|-------------|
+   | Admin | `POST /api/v1/users/tenant/login` | `users_tenantLogin` |
+   | Merchant (store owner) | `POST /api/v1/users/store/login` | `users_storeLogin` |
+   | Manager | `POST /api/v1/profile/managers/login` | `profile_managerLogin` |
+   | Outlet | `POST /api/v1/profile/outlets/login` | `profile_outletLogin` |
+
+   Body: `{"email": "...", "password": "{{password}}", "tenant_id": "{{tenantId}}", "device_info": {...}}`.
+4. Copy `data.id_token` to `token`. It is valid for 60 minutes (`data.expires_in` 3600). Keep
+   `data.refresh_token` (valid 30 days) and the user id.
+5. Renew before it expires: `POST /api/v1/auth/refresh` with `refresh_token`, `user_id`,
+   `tenant_id` and `role` (integer: 1 admin, 2 merchant, 3 manager, 101 outlet). Or log in again.
 
 Rate limits apply to the OTP, login and reset calls. Defaults documented in the specs
 (per `RATE_*` settings, which the environment can override):
@@ -278,6 +309,54 @@ Merchant login for admin setup: `POST /api/v1/users/store/login` (`users_storeLo
 - Body: `{"query": "...", "operationName": "...", "variables": {...}}`.
 - Response: `{"data": {...}, "errors": [...]}`. A GraphQL error can come with HTTP 200.
 - The 17 named examples in `gateway.yml` are the app's own operations.
+
+## Console APIs
+
+The console operations are tagged `<service>-console-<area>`, for example `menu-console-menu`,
+`users-console-outlet` or `marketing-console-promo`. In Apidog, filter by the area part.
+
+| Area | Tag suffix | What it covers |
+|------|-----------|----------------|
+| Sign-in | `console-login` | Manager and outlet logins (admin and merchant logins are `users_tenantLogin`, `users_storeLogin`) |
+| Menu | `console-menu` | Menus, menu categories and items, menu schedules, outlet overrides, promo assignment inside a menu |
+| Store | `console-store` | Store list, details, settings, status, register, identifier change, import/export, activity logs |
+| Outlet | `console-outlet` | Outlet create/edit/delete, hours, holidays, regions, geofences, delivery surge |
+| Catalogue | `console-catalogue` | Categories, items (product, variant, modifier, modifier group, upsell, bundle, deal), approval, images, import/export |
+| General settings and tax | `console-settings` | Tenant settings, signup templates, marketplace and store tax rules, tax history |
+| Promo | `console-promo` | Promotions and discounts, and what they apply to |
+| Orders | `console-orders` | Order list, details, status changes, quote and create |
+| Customers | `console-customers` | Customer list, details, activity log, wallet transactions, the customer's orders |
+
+Each console operation's description says which screen calls it, which roles use it, what the
+console sends and reads, side effects, and test notes. Operations that exist only on the staging
+console say "(staging only)" in the summary; the ones staging no longer calls say "(removed on
+staging)". An operation used by several areas carries one tag per area.
+
+### Console test data, in order
+
+Create the data in this order. Each step needs ids from the steps before it.
+
+1. **Store.** `POST /api/v1/users/store/register`, then `PUT /api/v1/users/store/info` and
+   `POST /api/v1/users/store/settings`. Find it again with `POST /api/v1/users/store/list`.
+2. **Outlet.** `POST /api/v1/profile/outlets` with hours, then check it with
+   `POST /api/v1/users/outlets/list` and `GET /api/v1/users/outlets/{id}`. Add a delivery area:
+   `POST /api/v1/users/regions`, then `POST /api/v1/users/geofences`. Holidays:
+   `POST /api/v1/users/holidays`.
+3. **Catalogue.** Categories with `POST /api/v1/catalog/category`, then items with
+   `POST /api/v1/catalog/item` (product first, then variants, modifiers, modifier groups,
+   upsells and bundles that point at it). Images go through `POST /api/v1/catalog/upload-to-s3`
+   first.
+4. **Menu.** `POST /api/v1/catalog/menu/create-menu/{status}`, add categories and items with
+   `POST /api/v1/menu/mapping-items`, set hours with `POST /api/v1/catalog/menu/schedule/{id}`.
+5. **Promo.** `POST /api/v1/marketing/promotions` or `POST /api/v1/marketing/discounts`, then
+   attach a promotion to menu categories or products with
+   `PUT /api/v1/marketing/promotions/update-scope`.
+6. **Order.** `POST /api/v1/orders/quote`, then `POST /api/v1/orders/create`, then move it with
+   `POST /api/v1/orders/{id}` (see "Move an order to Delivered").
+
+Tax rules (`POST /api/v1/extensions/tax/marketplace`) can be added any time before the quote.
+Use a test store, a test outlet and test customers only: many console calls change what
+customers see on the shop site. Delete or switch off what a run created when it ends.
 
 ## Known gaps and failures the suite will hit
 

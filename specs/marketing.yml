@@ -1,0 +1,2097 @@
+openapi: "3.0.1"
+info:
+  title: "Dhaam Marketing Service API (console promotions and discounts)"
+  version: "1.0.0"
+  description: "Console calls of the marketing service, served under /api/v1/marketing: promotions, discounts and what they apply to. Every path is the full public path. Send `Authorization: Bearer {{token}}` (an id_token from a console login, see auth.yml and AUTOMATION.md). The tenant, user and role come from the token; identity headers sent by the client are removed by the gateway. Errors use the standard envelope {success: false, error: {type, message, details}, meta}. Accept-Language selects the language of error messages (default en)."
+servers:
+  - url: "{{baseUrl}}"
+tags:
+  - name: "marketing-console-menu"
+    description: "Console: menus, the categories and items in a menu, menu schedules and assignment."
+  - name: "marketing-console-promo"
+    description: "Console: promotions and discounts, and what they apply to."
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/marketing/promotions/list:
+    post:
+      tags:
+        - "marketing-console-menu"
+        - "marketing-console-promo"
+      operationId: "marketing_consoleListPromotions"
+      summary: "Promotions available to the store"
+      description: |-
+        Menu view: category promo picker, product promo picker and remove-promo dialog, loaded when the dialog opens (Menu > Promos inside a menu).
+        Promotions page: first load, status tab change, search box; reloaded after a delete. Also fills the three summary cards (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager, Manager (with promo permissions), Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - promo_id feeds `PUT /api/v1/marketing/promotions/update-scope`.
+        - data.data[].is_draft is the computed state: draft, active, scheduled or expired. scope_level: 1 marketplace, 2 store, 3 category/product, 4 city.
+        - Use data.data[].promo_id as {promo_id} in `GET /api/v1/marketing/promotions/{promo_id}` to `PUT /api/v1/marketing/promotions/{promo_id}`.
+        - Send status 9; expect 400.
+
+        Errors seen in the code:
+        - 400: status outside 0-6
+
+        Response fields the console reads: `data.data[].promo_id`, `data.data[].name`, `data.data[].code`, `data.data[].description`, `data.data[].discount_value`, `data.data[].promo_type`, `data.data[].max_discount_cap`, `data.data[].image_url`, `data.stats.total_active_promos`, `data.stats.total_redemptions`, `data.stats.revenue_from_promos`, `data.stats.period_days`, `data.data[].is_draft`, `data.data[].is_enabled`, `data.data[].expires_in`, `data.data[].promo_used`, `data.data[].scope_level`, `data.data[].max_total_usage`.
+
+        Console source: dh-marketing-react staging (c177e72); dh-menu-react staging (f217572).
+      x-source-commit: "dh-marketing-react staging (c177e72); dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleListPromotionsRequest"
+            examples:
+              promos_inside_a_menu:
+                summary: "Menu view: category promo picker, product promo picker and remove-promo dialog, loaded when the dialog opens."
+                value:
+                  page: 1
+                  limit: 20
+                  status: 1
+                  scope_level: 3
+                  store_id: 2001
+              promotions:
+                summary: "Promotions page: first load, status tab change, search box; reloaded after a delete. Also fills the three summary cards."
+                value:
+                  page: 1
+                  limit: 20
+                  status: 0
+                  search: ""
+              live_tab_with_a_search:
+                summary: "Live tab with a search"
+                value:
+                  page: 1
+                  limit: 20
+                  status: 1
+                  search: "QA"
+              scheduled_tab:
+                summary: "Scheduled tab"
+                value:
+                  page: 1
+                  limit: 20
+                  status: 4
+                  search: ""
+              inactive_tab:
+                summary: "Inactive tab"
+                value:
+                  page: 1
+                  limit: 20
+                  status: 3
+                  search: ""
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListPromotionsResponse"
+              example:
+                success: true
+                data:
+                  data:
+                    - promo_id: "00000000-0000-4000-8000-000000000906"
+                      name: "QA 10% off"
+                      code: "QA10"
+                      description: "Test promo"
+                      discount_value: 10
+                      promo_type: 1
+                      max_discount_cap: 50
+                      image_url: ""
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/marketing/promotions/update-scope:
+    put:
+      tags:
+        - "marketing-console-menu"
+        - "marketing-console-promo"
+      operationId: "marketing_consoleUpdatePromotionScope"
+      summary: "Assign, replace or clear promos on menu categories or products"
+      description: |-
+        Menu view: assign, update, remove or clear promos on categories (reference_type 3) or products (reference_type 2). Assign and update use the same call (Menu > Promos inside a menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: changes the discounts customers see on the customer shop site. Clear them (promo_ids []) after the test.
+        - The console reloads `POST /api/v1/catalog/category/list` or `POST /api/v1/catalog/item/list` afterwards; promo_ids in those lists show the result.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdatePromotionScopeRequest"
+            examples:
+              promos_inside_a_menu:
+                summary: "Menu view: assign, update, remove or clear promos on categories (reference_type 3) or products (reference_type 2). Assign and update use the same call."
+                value:
+                  store_id: 2001
+                  reference_type: 3
+                  menu_id: 501
+                  assignments:
+                    - reference_id: 45
+                      promo_ids:
+                        - "00000000-0000-4000-8000-000000000906"
+              product_promo_at_one_outlet:
+                summary: "Product promo at one outlet"
+                value:
+                  store_id: 2001
+                  reference_type: 2
+                  menu_id: 501
+                  outlet_id: 3001
+                  assignments:
+                    - reference_id: 34001
+                      promo_ids:
+                        - "00000000-0000-4000-8000-000000000906"
+              clear_promos_on_a_category:
+                summary: "Clear promos on a category"
+                value:
+                  store_id: 2001
+                  reference_type: 3
+                  menu_id: 501
+                  assignments:
+                    - reference_id: 45
+                      promo_ids: []
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdatePromotionScopeResponse"
+              example:
+                success: true
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/marketing/promotions:
+    post:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleCreatePromotion"
+      summary: "Create promotion"
+      description: |-
+        Create Promotion form: "Save Draft" (is_draft "draft") or "Publish Promotion" (is_draft "active") (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager (with promo.create), Merchant.
+
+        Test notes:
+        - Side effect (Publish, is_draft "active"): the promotion is created enabled and is live on the customer shop site as soon as its schedule starts (always active: immediately). Visibility 1 lists it to customers, 3 applies it automatically, 2 works only when the customer types the code.
+        - Save Draft (is_draft "draft") is not visible to customers; use it for a first safe run.
+        - Ordering: get store ids from `POST /api/v1/users/store/list`, outlet ids from `POST /api/v1/users/outlets/list`, city ids from `GET /api/v1/users/cities` and the image URL from `POST /api/v1/catalog/upload-to-s3` first. The new id is data.promo_id; `GET /api/v1/marketing/promotions/{promo_id}` to `PUT /api/v1/marketing/promotions/{promo_id}` use it.
+        - Always active (schedule_mode 1): the server sets start_at to now and end_at to now + 5 years.
+        - Send the same code twice; expect 400 on the second call.
+        - Send promo_type 1 with discount_value 150; expect 400.
+
+        Errors seen in the code:
+        - 400: code already used in this tenant
+        - 400: percentage above 100
+        - 400: scope_level 2 with no stores
+        - 400: promo_bearer 3 without admin_share_percent
+        - 400: a required field is missing or out of range (struct validation)
+
+        Response fields the console reads: `data.promo_id`.
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleCreatePromotionRequest"
+            examples:
+              promotions:
+                summary: "Create Promotion form: \"Save Draft\" (is_draft \"draft\") or \"Publish Promotion\" (is_draft \"active\")."
+                value:
+                  name: "QA Welcome Ten"
+                  description: "QA test promotion"
+                  promo_type: 1
+                  discount_value: 10
+                  max_discount_cap: 25
+                  min_order_amount: 100
+                  max_total_usage: 100
+                  max_usage_per_user: 1
+                  application_mode: 1
+                  is_stackable: false
+                  priority: 1
+                  currency_code: "INR"
+                  apply_on_discounted_items: false
+                  promo_bearer: 1
+                  admin_share_percent: null
+                  code: "QAWE1234"
+                  image_url: ""
+                  is_draft: "draft"
+                  visibility: 1
+                  user_segment: 1
+                  display_on: 3
+                  cities: []
+                  scope_level: 2
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+                        - 3102
+                  schedule_mode: 2
+                  start_at: "2026-12-10T00:00:00Z"
+                  end_at: "2026-12-31T23:59:59Z"
+                  is_recurring: false
+                  milestone_value: 0
+                  reward_type: null
+                  reward_value: 0
+              publish_now_fixed_amount_entire_marketpl:
+                summary: "Publish now: fixed amount, entire marketplace, always active (goes live immediately)"
+                value:
+                  name: "QA Flat Fifty"
+                  description: ""
+                  promo_type: 2
+                  discount_value: 50
+                  max_discount_cap: null
+                  min_order_amount: 200
+                  max_total_usage: null
+                  max_usage_per_user: null
+                  application_mode: 1
+                  is_stackable: false
+                  priority: 1
+                  currency_code: "INR"
+                  apply_on_discounted_items: false
+                  promo_bearer: 2
+                  admin_share_percent: null
+                  code: "QAFL5678"
+                  image_url: ""
+                  is_draft: "active"
+                  visibility: 1
+                  user_segment: 1
+                  display_on: 3
+                  cities: []
+                  scope_level: 1
+                  stores: []
+                  schedule_mode: 1
+                  milestone_value: 0
+                  reward_type: null
+                  reward_value: 0
+              draft_recurring_weekends_12_00_15_00_spl:
+                summary: "Draft: recurring weekends 12:00-15:00, split cost, hidden code, never ends"
+                value:
+                  name: "QA Weekend Lunch"
+                  description: "QA recurring test"
+                  promo_type: 1
+                  discount_value: 15
+                  max_discount_cap: 40
+                  min_order_amount: 150
+                  max_total_usage: 200
+                  max_usage_per_user: 2
+                  application_mode: 1
+                  is_stackable: false
+                  priority: 1
+                  currency_code: "INR"
+                  apply_on_discounted_items: true
+                  promo_bearer: 3
+                  admin_share_percent: 50
+                  code: "QAWE5821"
+                  image_url: ""
+                  is_draft: "draft"
+                  visibility: 2
+                  user_segment: 1
+                  display_on: 2
+                  cities:
+                    - 41
+                    - 42
+                  scope_level: 2
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+                  schedule_mode: 3
+                  is_recurring: true
+                  recurrence_type: 2
+                  start_at: "2026-12-12T00:00:00Z"
+                  end_at: null
+                  weekly_schedule:
+                    - day_of_week: 6
+                      all_day: false
+                      time_slots:
+                        - start_time: "12:00"
+                          end_time: "15:00"
+                    - day_of_week: 7
+                      all_day: false
+                      time_slots:
+                        - start_time: "12:00"
+                          end_time: "15:00"
+                  milestone_value: 0
+                  reward_type: null
+                  reward_value: 0
+              draft_first_order_only_new_customers_dai:
+                summary: "Draft: first order only, new customers, daily 10:00-23:59"
+                value:
+                  name: "QA First Order"
+                  description: ""
+                  promo_type: 1
+                  discount_value: 20
+                  max_discount_cap: 30
+                  min_order_amount: 100
+                  max_total_usage: 500
+                  max_usage_per_user: 1
+                  application_mode: 1
+                  is_stackable: false
+                  priority: 1
+                  currency_code: "INR"
+                  apply_on_discounted_items: false
+                  promo_bearer: 1
+                  admin_share_percent: null
+                  code: "QAFI4417"
+                  image_url: ""
+                  is_draft: "draft"
+                  visibility: 3
+                  user_segment: 2
+                  display_on: 3
+                  cities: []
+                  scope_level: 2
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+                        - 3102
+                  schedule_mode: 3
+                  is_recurring: true
+                  recurrence_type: 1
+                  start_at: "2026-12-10T00:00:00Z"
+                  end_at: "2027-01-31T23:59:59Z"
+                  daily_slots:
+                    - start_time: "10:00"
+                      end_time: "23:59"
+                  milestone_value: 1
+                  reward_type: 1
+                  reward_value: 20
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCreatePromotionResponse"
+              example:
+                success: true
+                data:
+                  promo_id: "00000000-0000-4000-8000-000000000901"
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/marketing/promotions/{promo_id}:
+    get:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleGetPromotion"
+      summary: "Get promotion (edit form load)"
+      description: |-
+        Pencil icon on a promotion card or row: loads the promotion into the Update Promotion form (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager (with promo.update), Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+        - The response has no store, outlet or city list; the edit form gets the mapped stores from `POST /api/v1/users/store/list` (with promo_id) and the mapped outlets from `POST /api/v1/users/outlets/list` (with promo_id).
+        - Fields with zero or empty values may be absent (max_discount_cap, min_order_amount, usage limits, description, code, user_segment, milestone_value).
+
+        Errors seen in the code:
+        - 400: unknown or deleted promo_id, or one
+
+        Response fields the console reads: `data.basic_config.name`, `data.basic_config.description`, `data.basic_config.promo_type`, `data.basic_config.discount_value`, `data.basic_config.max_discount_cap`, `data.basic_config.min_order_amount`, `data.basic_config.max_total_usage`, `data.basic_config.max_usage_per_user`, `data.basic_config.application_mode`, `data.basic_config.is_draft`, `data.basic_config.image_url`, `data.basic_config.apply_on_discounted_items`, `data.basic_config.promo_bearer`, `data.basic_config.admin_share_percent`, `data.display.display_on`, `data.schedule.schedule_mode`, `data.schedule.start_at`, `data.schedule.end_at`, `data.schedule.is_recurring`, `data.schedule.recurrence_type`, `data.schedule.daily_slots[]`, `data.schedule.weekly_schedule[]`, `data.schedule.monthly_slots[]`, `data.schedule.monthly_type`, `data.schedule.day_of_month`, `data.schedule.week_of_month`, `data.schedule.day_of_week`, `data.visibility.visibility`, `data.visibility.code`, `data.visibility.user_segment`, `data.scope_level`, `data.milestone_value`.
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "promo_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/promotions/list` data.data[].promo_id or `POST /api/v1/marketing/promotions` data.promo_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetPromotionResponse"
+              example:
+                success: true
+                data:
+                  basic_config:
+                    name: "QA Weekend Lunch"
+                    description: "QA recurring test"
+                    promo_type: 1
+                    discount_value: 15
+                    max_discount_cap: 40
+                    min_order_amount: 150
+                    max_total_usage: 200
+                    max_usage_per_user: 2
+                    application_mode: 1
+                    is_draft: "draft"
+                    image_url: ""
+                    apply_on_discounted_items: true
+                    promo_bearer: 3
+                    admin_share_percent: 50
+                  display:
+                    display_on: 2
+                  schedule:
+                    schedule_mode: 3
+                    start_at: "2026-12-12T00:00:00Z"
+                    end_at: null
+                    is_recurring: true
+                    recurrence_type: 2
+                    daily_slots: []
+                    weekly_schedule:
+                      - day_of_week: 6
+                        all_day: false
+                        time_slots:
+                          - start_time: "12:00"
+                            end_time: "15:00"
+                    monthly_slots: []
+                    monthly_type: "FIXED_DATE"
+                    day_of_month: 1
+                    week_of_month: 1
+                    day_of_week: 1
+                  visibility:
+                    visibility: 2
+                    code: "QAWE5821"
+                    user_segment: 1
+                  scope_level: 2
+                  milestone_value: 0
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleUpdatePromotion"
+      summary: "Update promotion"
+      description: |-
+        Update Promotion form: "Update Promotion" or "Save Draft". Sends only the fields that changed since `GET /api/v1/marketing/promotions/{promo_id}` (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager (with promo.update), Merchant.
+
+        Test notes:
+        - Only the fields that changed since `GET /api/v1/marketing/promotions/{promo_id}` are sent (same names, values and form checks as `POST /api/v1/marketing/promotions`); the server needs at least one.
+        - Side effect: changes to a published promotion apply at once on the customer shop site (value, schedule, stores, visibility).
+        - Ordering: needs a promotion from `POST /api/v1/marketing/promotions`; the form loads it with `GET /api/v1/marketing/promotions/{promo_id}` first and diffs against it.
+        - The response is the updated promotion in the `GET /api/v1/marketing/promotions/{promo_id}` shape; the console only checks the status.
+        - Send {}; expect 400.
+
+        Errors seen in the code:
+        - 400: empty body
+        - 400: end_at not after start_at
+        - 400: unknown promo_id
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "promo_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/promotions/list` data.data[].promo_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdatePromotionRequest"
+            examples:
+              promotions:
+                summary: "Update Promotion form: \"Update Promotion\" or \"Save Draft\". Sends only the fields that changed since `GET /api/v1/marketing/promotions/{promo_id}`."
+                value:
+                  discount_value: 15
+                  max_discount_cap: 30
+              change_outlets:
+                summary: "Change outlets"
+                value:
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+              recurring_promotion_never_ends:
+                summary: "Recurring promotion: never ends"
+                value:
+                  end_at: null
+              remove_the_usage_limit:
+                summary: "Remove the usage limit"
+                value:
+                  max_total_usage: null
+                  max_usage_per_user: null
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdatePromotionResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleDeletePromotion"
+      summary: "Delete promotion"
+      description: |-
+        Trash icon on a promotion card or row, then "Delete" in the confirm dialog (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager (with promo.delete), Merchant.
+
+        Test notes:
+        - Destructive: deletes the promotion (soft delete); it leaves the console list and stops applying on the customer shop site. There is no undo in the console.
+        - The console deletes with PUT and no body (there is no DELETE route for promotions).
+        - Run it twice; expect 400 the second time.
+
+        Errors seen in the code:
+        - 400: already deleted, unknown promo_id
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "promo_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/promotions/list` data.data[].promo_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeletePromotionResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/marketing/promotions/{promo_id}/enable-disable:
+    patch:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleEnableOrDisablePromotion"
+      summary: "Enable or disable promotion"
+      description: |-
+        Toggle switch on a promotion card (grid) or row (list view) (Promo > Promotions).
+
+        Roles that use it in the console: Admin, Manager (with promo.activate, Merchant, is_enabled.edit).
+
+        Test notes:
+        - Side effect: is_enabled true makes a published promotion usable on the customer shop site immediately (within its schedule); false withdraws it at once.
+        - Ordering: only published promotions can be toggled (`POST /api/v1/marketing/promotions` with is_draft "active"); a draft answers 400.
+        - The server returns data.promo_id, data.is_enabled and data.message; the console updates the card locally and does not read them.
+
+        Errors seen in the code:
+        - 400: draft, deleted or unknown promotion
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "promo_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/promotions/list` data.data[].promo_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleEnableOrDisablePromotionRequest"
+            examples:
+              promotions:
+                summary: "Toggle switch on a promotion card (grid) or row (list view)."
+                value:
+                  is_enabled: false
+              switch_on:
+                summary: "Switch on"
+                value:
+                  is_enabled: true
+              switch_off:
+                summary: "Switch off"
+                value:
+                  is_enabled: false
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleEnableOrDisablePromotionResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/marketing/discounts/list:
+    post:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleListDiscounts"
+      summary: "List discounts"
+      description: |-
+        Discounts page: first load, status tab, search; reloaded after a delete. The edit form is pre-filled from these rows (no detail call) (Promo > Discounts).
+
+        Roles that use it in the console: Admin, Manager (with discount permissions), Merchant.
+
+        Test notes:
+        - Side effect: none (read only).
+        - status is computed: draft, inactive, scheduled, expired or active. scope_type: 1 entire marketplace, 2 stores/outlets, 3 categories/products.
+        - Use data.data[].discount_id as {discount_id} in `PATCH /api/v1/marketing/discounts/{discount_id}` to `DELETE /api/v1/marketing/discounts/{discount_id}`.
+        - Send status "live"; expect 400.
+
+        Errors seen in the code:
+        - 400: unknown status or limit above 100
+
+        Response fields the console reads: `data.data[].discount_id`, `data.data[].name`, `data.data[].description`, `data.data[].discount_type`, `data.data[].discount_value`, `data.data[].min_item_price`, `data.data[].max_item_price`, `data.data[].scope_type`, `data.data[].status`, `data.data[].is_active`, `data.data[].start_date`, `data.data[].end_date`.
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleListDiscountsRequest"
+            examples:
+              discounts:
+                summary: "Discounts page: first load, status tab, search; reloaded after a delete. The edit form is pre-filled from these rows (no detail call)."
+                value:
+                  page: 1
+                  limit: 10
+              live_tab:
+                summary: "Live tab"
+                value:
+                  page: 1
+                  limit: 10
+                  status: "active"
+              inactive_tab_with_a_search:
+                summary: "Inactive tab with a search"
+                value:
+                  page: 1
+                  limit: 10
+                  status: "inactive"
+                  search: "QA"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListDiscountsResponse"
+              example:
+                success: true
+                data:
+                  data:
+                    - discount_id: "00000000-0000-4000-8000-000000000923"
+                      name: "QA Ten Percent"
+                      description: "QA test discount"
+                      discount_type: 1
+                      discount_value: 10
+                      min_item_price: 0
+                      max_item_price: 0
+                      scope_type: 2
+                      status: "scheduled"
+                      is_active: true
+                      start_date: "2026-12-10T05:00:00Z"
+                      end_date: "2026-12-20T18:29:00Z"
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/marketing/discounts:
+    post:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleCreateDiscount"
+      summary: "Create discount"
+      description: |-
+        Create Discount form: "Save" (Promo > Discounts).
+
+        Roles that use it in the console: Admin, Manager (with discount.create), Merchant.
+
+        Test notes:
+        - Side effect: the discount is created active. Store/outlet discounts change item prices on the customer shop site from start_date; an Entire Marketplace discount (is_active true) applies to every store.
+        - Ordering: store ids from `POST /api/v1/users/store/list` (is_discount true) and outlet ids from `POST /api/v1/users/outlets/list` (is_discount true) first; outlets that show a discount_id there belong to another active discount and give 409.
+        - Only one active discount per outlet, per whole store and for the marketplace in overlapping dates: create a second one on the same outlet; expect 409 with error.conflicts.
+        - The server returns data.discount_id, name, status and created_at; the console goes back to the list instead (get the id from `POST /api/v1/marketing/discounts/list`).
+        - Send a 51-character name; expect 400.
+
+        Errors seen in the code:
+        - 409: an outlet already has an active discount in overlapping dates
+        - 409: another Entire Marketplace discount is active in overlapping dates
+        - 400: percentage above 100
+        - 400: scope_type 2 with no stores
+        - 400: end_date not after start_date
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleCreateDiscountRequest"
+            examples:
+              discounts:
+                summary: "Create Discount form: \"Save\"."
+                value:
+                  name: "QA Ten Percent"
+                  description: "QA test discount"
+                  discount_type: 1
+                  discount_value: 10
+                  scope_type: 2
+                  start_date: "2026-12-10T05:00:00.000Z"
+                  end_date: "2026-12-20T18:29:00.000Z"
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+                        - 3102
+              entire_marketplace_admin_no_end_date:
+                summary: "Entire Marketplace (Admin), no end date"
+                value:
+                  name: "QA Marketplace Five"
+                  discount_type: 1
+                  discount_value: 5
+                  scope_type: 1
+                  start_date: "2026-12-10T05:00:00.000Z"
+                  stores: []
+                  is_active: true
+              merchant_own_store_two_outlets:
+                summary: "Merchant, own store, two outlets"
+                value:
+                  name: "QA Store Twelve"
+                  description: "Weekend test"
+                  discount_type: 1
+                  discount_value: 12.5
+                  scope_type: 2
+                  start_date: "2026-12-12T05:00:00.000Z"
+                  end_date: "2026-12-13T18:29:00.000Z"
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+                        - 3102
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCreateDiscountResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "an outlet already has an active discount in overlapping dates"
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  conflicts:
+                    - outlet_id: 3101
+                      discount_id: "00000000-0000-4000-8000-000000000925"
+                      discount_name: "QA Older Discount"
+                  message: "Cannot activate: one or more outlets already have an active discount"
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+  /api/v1/marketing/discounts/{discount_id}:
+    patch:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleUpdateDiscount"
+      summary: "Update discount"
+      description: |-
+        Pencil icon on a discount row, then "Save". Sends only the fields that changed (Promo > Discounts).
+
+        Roles that use it in the console: Admin, Manager (with discount.update), Merchant.
+
+        Test notes:
+        - Side effect: changes to an active discount apply at once to prices on the customer shop site.
+        - Ordering: needs a discount from `POST /api/v1/marketing/discounts` (id from `POST /api/v1/marketing/discounts/list`); the form pre-fills from the `POST /api/v1/marketing/discounts/list` row and loads mapped stores with `POST /api/v1/users/store/list` / `POST /api/v1/users/outlets/list` (discount_id).
+        - The server returns the updated discount (basic_config, schedule); the console goes back to the list.
+
+        Errors seen in the code:
+        - 409: new outlets or dates overlap another active discount
+        - 404: unknown or deleted discount_id
+        - 400: end_date not after start_date
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "discount_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/discounts/list` data.data[].discount_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000923"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateDiscountRequest"
+            examples:
+              discounts:
+                summary: "Pencil icon on a discount row, then \"Save\". Sends only the fields that changed."
+                value:
+                  discount_value: 12
+              change_outlets:
+                summary: "Change outlets"
+                value:
+                  stores:
+                    - store_id: 2001
+                      outlet_ids:
+                        - 3101
+              move_to_entire_marketplace_admin:
+                summary: "Move to Entire Marketplace (Admin)"
+                value:
+                  scope_type: 1
+                  stores: []
+              extend_the_end_date:
+                summary: "Extend the end date"
+                value:
+                  end_date: "2026-12-31T18:29:00.000Z"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateDiscountResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "new outlets or dates overlap another active discount"
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  conflicts:
+                    - outlet_id: 3102
+                      discount_id: "00000000-0000-4000-8000-000000000925"
+                      discount_name: "QA Older Discount"
+                  message: "Cannot activate: one or more outlets already have an active discount"
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+    delete:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleDeleteDiscount"
+      summary: "Delete discount"
+      description: |-
+        Trash icon in a discount row, then "Delete" in the confirm dialog (Promo > Discounts).
+
+        Roles that use it in the console: Admin, Manager (with discount.delete), Merchant.
+
+        Test notes:
+        - Destructive: deletes the discount (soft delete); its prices disappear from the customer shop site at once. There is no undo in the console.
+        - Run it twice; expect 404 the second time.
+
+        Errors seen in the code:
+        - 404: already deleted, unknown discount
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "discount_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/discounts/list` data.data[].discount_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000923"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteDiscountResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/marketing/discounts/{discount_id}/enable-disable:
+    patch:
+      tags:
+        - "marketing-console-promo"
+      operationId: "marketing_consoleEnableOrDisableDiscount"
+      summary: "Enable or disable discount"
+      description: |-
+        Toggle switch in the ACTION column of a discount row (Promo > Discounts).
+
+        Roles that use it in the console: Admin, Manager (with discount.activate, Merchant, is_active.edit).
+
+        Test notes:
+        - Side effect: is_active true makes the discount live on the customer shop site (from its start_date); false removes it from prices at once.
+        - Enabling re-checks overlaps: switch off discount A, create B on the same outlet, then switch A on; expect 409.
+        - The server returns data.discount_id, data.is_active and data.message; the console updates the row locally.
+        - Send {}; expect 400.
+
+        Errors seen in the code:
+        - 400: is_active missing
+        - 409: enabling while another active discount covers the same outlet, store or the marketplace
+        - 404: unknown, deleted discount
+
+        Console source: dh-marketing-react staging (c177e72).
+      x-source-commit: "dh-marketing-react staging (c177e72)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "discount_id"
+          in: "path"
+          required: true
+          description: "from `POST /api/v1/marketing/discounts/list` data.data[].discount_id"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000923"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleEnableOrDisableDiscountRequest"
+            examples:
+              discounts:
+                summary: "Toggle switch in the ACTION column of a discount row."
+                value:
+                  is_active: false
+              switch_on:
+                summary: "Switch on"
+                value:
+                  is_active: true
+              switch_off:
+                summary: "Switch off"
+                value:
+                  is_active: false
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleEnableOrDisableDiscountResponse"
+              example:
+                success: true
+                data: {}
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "enabling while another active discount covers the same outlet, store or the marketplace"
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  conflicts:
+                    - outlet_id: 3101
+                      discount_id: "00000000-0000-4000-8000-000000000925"
+                      discount_name: "QA Older Discount"
+                  message: "Cannot activate: one or more outlets already have an active discount"
+                meta:
+                  request_id: "00000000-0000-4000-8000-000000000922"
+                  timestamp: "2026-12-10T10:00:00Z"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    ErrorResponse:
+      type: "object"
+      required:
+        - "success"
+        - "error"
+      properties:
+        success:
+          type: "boolean"
+          example: false
+        error:
+          type: "object"
+          required:
+            - "type"
+            - "message"
+          properties:
+            type:
+              type: "string"
+              example: "VALIDATION_FAILED"
+            message:
+              type: "string"
+              example: "Validation failed"
+            details:
+              description: "Field errors for validation failures."
+        meta:
+          type: "object"
+          additionalProperties: true
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleListPromotionsRequest:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          description: "console sends 1 (first page only)"
+        limit:
+          type: "integer"
+          description: "console sends 20"
+        status:
+          type: "integer"
+          description: "console sends 1"
+        scope_level:
+          type: "integer"
+          description: "console sends 3 (item level)"
+        store_id:
+          type: "integer"
+          description: "the menu's store"
+        search:
+          type: "string"
+          description: "Promotion name contains (case-insensitive). The console sends \"\" when the box is empty."
+      required:
+        - "store_id"
+    ConsoleListPromotionsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            data:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  promo_id:
+                    type: "string"
+                    format: "uuid"
+                  name:
+                    type: "string"
+                  code:
+                    type: "string"
+                  description:
+                    type: "string"
+                  discount_value:
+                    type: "integer"
+                  promo_type:
+                    type: "integer"
+                  max_discount_cap:
+                    type: "integer"
+                  image_url:
+                    type: "string"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleUpdatePromotionScopeRequest:
+      type: "object"
+      properties:
+        store_id:
+          type: "integer"
+          description: "the menu's store"
+        reference_type:
+          type: "integer"
+          description: "2 = product, 3 = category"
+        menu_id:
+          type: "integer"
+          description: "numeric menu id"
+        outlet_id:
+          type: "integer"
+          description: "sent when an outlet is selected in the menu view"
+        assignments:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              reference_id:
+                type: "integer"
+                description: "category_id (`POST /api/v1/catalog/category/list`) or item_id (`POST /api/v1/catalog/item/list`)"
+              promo_ids:
+                type: "array"
+                items:
+                  type: "string"
+                description: "promo ids from `POST /api/v1/marketing/promotions/list`; the full new list; [] clears all promos"
+            required:
+              - "reference_id"
+              - "promo_ids"
+          description: "one row per category or product"
+      required:
+        - "store_id"
+        - "reference_type"
+        - "menu_id"
+        - "assignments"
+    ConsoleUpdatePromotionScopeResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleCreatePromotionRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Form: required, max 30 characters, letters, digits and spaces only. Server: 1-255 characters."
+        code:
+          type: "string"
+          description: "Form: required, max 8, upper-case A-Z and 0-9 (auto-filled as 4 letters of the name + 4 random digits, editable). Server: 2-50 characters, unique per tenant."
+        description:
+          type: "string"
+          description: "Form: max 500 characters. Server: max 1000."
+        promo_type:
+          type: "integer"
+          description: "1 percentage, 2 fixed amount."
+        discount_value:
+          type: "number"
+          description: "Form: digits only, max 8 digits, > 0 on Publish. Percentage: at most 100 (server check). Fixed: must be less than min_order_amount (form check)."
+        max_discount_cap:
+          type: "number"
+          description: "Percentage only (null for fixed). On Publish: > 0, max 8 digits, less than min_order_amount."
+        min_order_amount:
+          type: "number"
+          description: "On Publish: > 0, max 8 digits. Sent as 0 when empty (drafts)."
+        max_total_usage:
+          type: "integer"
+          description: "null = no limit. When limited: > 0 on Publish."
+        max_usage_per_user:
+          type: "integer"
+          description: "null = no limit. Must not exceed max_total_usage. Forced to 1 for \"First order only\"."
+        application_mode:
+          type: "integer"
+          description: "\"Discount Target\": 1 cart value (default), 2 product, 3 delivery charge. Server also accepts 4 grand total."
+        is_stackable:
+          type: "boolean"
+          description: "Always false; not read by the server."
+        priority:
+          type: "integer"
+          description: "Always 1; not read by the server."
+        currency_code:
+          type: "string"
+          description: "Exactly 3 characters (server check). Use the value the console sends."
+        apply_on_discounted_items:
+          type: "boolean"
+          description: "Whether the promo also applies to items that already have a discount."
+        promo_bearer:
+          type: "integer"
+          description: "Who pays the discount: 1 merchant (default), 2 admin, 3 split. Required by the server."
+        admin_share_percent:
+          type: "number"
+          description: "Admin's share 0-100, required when promo_bearer is 3; null otherwise (server rejects a value with bearer 1 or 2)."
+        image_url:
+          type: "string"
+          description: "URL returned by `POST /api/v1/catalog/upload-to-s3`, or \"\". Server: must be a valid URL when not empty."
+        is_draft:
+          type: "string"
+          description: "\"draft\" (Save Draft) or \"active\" (Publish)."
+        visibility:
+          type: "integer"
+          description: "1 public (listed to customers), 2 hidden (customer must type the code), 3 auto-apply."
+        user_segment:
+          type: "integer"
+          description: "1 all customers, 2 new customers, 3 existing customers."
+        display_on:
+          type: "integer"
+          description: "1 home, 2 cart/checkout, 3 both (default)."
+        cities:
+          type: "array"
+          items:
+            type: "integer"
+          description: "City ids from `GET /api/v1/users/cities` when \"Select Cities\" is on (\"All Cities\" sends every loaded id); [] for Entire Marketplace or when the switch is off."
+        scope_level:
+          type: "integer"
+          description: "\"Apply Promotion To\": 1 Entire Marketplace (not shown to merchants), 2 Specific Stores / Store Level, 3 Specific Categories/Products."
+        stores:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "Store id from `POST /api/v1/users/store/list` (data[].store_id, else data[].user_id). Merchants: their own store id."
+              outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlet ids from `POST /api/v1/users/outlets/list` (scope_level 2); [] for scope_level 3."
+            required:
+              - "store_id"
+          description: "Required (non-empty) for scope_level 2 and 3; [] for 1. Publish needs at least one store (form check)."
+        schedule_mode:
+          type: "integer"
+          description: "1 always active, 2 specific period, 3 recurring."
+        start_at:
+          type: "string"
+          format: "date-time"
+          description: "Modes 2 and 3 (required by the server there). The form sends the chosen date at 00:00:00Z. Date pickers do not allow past dates."
+        end_at:
+          type: "string"
+          format: "date-time"
+          description: "Chosen date at 23:59:59Z; must be after start_at. Mode 2: required by the form. Mode 3: null when \"Never ends\"."
+        is_recurring:
+          type: "boolean"
+          description: "false for mode 2, true for mode 3 (omitted for mode 1)."
+        recurrence_type:
+          type: "integer"
+          description: "Mode 3 only: 1 daily, 2 weekly, 3 monthly."
+        daily_slots:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              start_time:
+                type: "string"
+                pattern: "^\\d{2}:\\d{2}(:\\d{2})?$"
+                description: "HH:MM, 24-hour."
+              end_time:
+                type: "string"
+                pattern: "^\\d{2}:\\d{2}(:\\d{2})?$"
+                description: "HH:MM, 24-hour, after start_time."
+          description: "Daily: one slot; start and end time required, end after start."
+        weekly_schedule:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              day_of_week:
+                type: "integer"
+                description: "1 Monday ... 7 Sunday."
+              all_day:
+                type: "boolean"
+                description: "true sends one slot 00:00-23:59."
+              time_slots:
+                type: "array"
+                items:
+                  type: "object"
+                description: "{start_time, end_time} HH:MM; end after start."
+          description: "Weekly: one entry per chosen weekday (server: at least one). Custom times: at least one slot per day, slots must not overlap."
+        monthly_type:
+          type: "string"
+          description: "Monthly: \"FIXED_DATE\" or \"RELATIVE_DATE\"."
+        day_of_month:
+          type: "integer"
+          description: "FIXED_DATE: 1-31; null for RELATIVE_DATE."
+        week_of_month:
+          type: "integer"
+          description: "RELATIVE_DATE: 1-5 (5 = last); null for FIXED_DATE."
+        day_of_week:
+          type: "integer"
+          description: "RELATIVE_DATE: 1 Monday ... 7 Sunday; null for FIXED_DATE."
+        monthly_slots:
+          type: "array"
+          items:
+            type: "object"
+          description: "One {start_time, end_time}; all day = 00:00-23:59; custom: end after start."
+        milestone_value:
+          type: "integer"
+          description: "0 none; 1 = \"First order only\"; 5, 10, 15 or a custom number > 0 = \"Advanced rules\" (reward on the Nth order). First order only and Advanced rules are mutually exclusive."
+        reward_type:
+          type: "integer"
+          description: "Same as promo_type when milestone_value > 0, else null. Not read by the server."
+        reward_value:
+          type: "number"
+          description: "Same as discount_value when milestone_value > 0, else 0. Not read by the server."
+      required:
+        - "name"
+        - "code"
+        - "promo_type"
+        - "discount_value"
+        - "application_mode"
+        - "currency_code"
+        - "promo_bearer"
+        - "visibility"
+        - "scope_level"
+        - "schedule_mode"
+    ConsoleCreatePromotionResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            promo_id:
+              type: "string"
+              format: "uuid"
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleGetPromotionResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            basic_config:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                description:
+                  type: "string"
+                promo_type:
+                  type: "integer"
+                discount_value:
+                  type: "integer"
+                max_discount_cap:
+                  type: "integer"
+                min_order_amount:
+                  type: "integer"
+                max_total_usage:
+                  type: "integer"
+                max_usage_per_user:
+                  type: "integer"
+                application_mode:
+                  type: "integer"
+                is_draft:
+                  type: "string"
+                image_url:
+                  type: "string"
+                apply_on_discounted_items:
+                  type: "boolean"
+                promo_bearer:
+                  type: "integer"
+                admin_share_percent:
+                  type: "integer"
+            display:
+              type: "object"
+              properties:
+                display_on:
+                  type: "integer"
+            schedule:
+              type: "object"
+              properties:
+                schedule_mode:
+                  type: "integer"
+                start_at:
+                  type: "string"
+                  format: "date-time"
+                end_at:
+                  nullable: true
+                is_recurring:
+                  type: "boolean"
+                recurrence_type:
+                  type: "integer"
+                daily_slots:
+                  type: "array"
+                  items: {}
+                weekly_schedule:
+                  type: "array"
+                  items:
+                    type: "object"
+                    properties:
+                      day_of_week:
+                        type: "integer"
+                      all_day:
+                        type: "boolean"
+                      time_slots:
+                        type: "array"
+                        items:
+                          type: "object"
+                          properties:
+                            start_time:
+                              type: "string"
+                            end_time:
+                              type: "string"
+                monthly_slots:
+                  type: "array"
+                  items: {}
+                monthly_type:
+                  type: "string"
+                day_of_month:
+                  type: "integer"
+                week_of_month:
+                  type: "integer"
+                day_of_week:
+                  type: "integer"
+            visibility:
+              type: "object"
+              properties:
+                visibility:
+                  type: "integer"
+                code:
+                  type: "string"
+                user_segment:
+                  type: "integer"
+            scope_level:
+              type: "integer"
+            milestone_value:
+              type: "integer"
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleUpdatePromotionRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Only when changed. Form: required, max 30 characters, letters, digits and spaces only. Server: 1-255 characters."
+        code:
+          type: "string"
+          description: "Only when changed. Form: required, max 8, upper-case A-Z and 0-9 (auto-filled as 4 letters of the name + 4 random digits, editable). Server: 2-50 characters, unique per tenant."
+        description:
+          type: "string"
+          description: "Only when changed. Form: max 500 characters. Server: max 1000."
+        promo_type:
+          type: "integer"
+          description: "Only when changed. 1 percentage, 2 fixed amount."
+        discount_value:
+          type: "number"
+          description: "Only when changed. Form: digits only, max 8 digits, > 0 on Publish. Percentage: at most 100 (server check). Fixed: must be less than min_order_amount (form check)."
+        max_discount_cap:
+          type: "number"
+          description: "Only when changed. Percentage only (null for fixed). On Publish: > 0, max 8 digits, less than min_order_amount."
+        min_order_amount:
+          type: "number"
+          description: "Only when changed. On Publish: > 0, max 8 digits. Sent as 0 when empty (drafts)."
+        max_total_usage:
+          type: "integer"
+          description: "null removes the limit."
+        max_usage_per_user:
+          type: "integer"
+          description: "Only when changed. null = no limit. Must not exceed max_total_usage. Forced to 1 for \"First order only\"."
+        application_mode:
+          type: "integer"
+          description: "Only when changed. \"Discount Target\": 1 cart value (default), 2 product, 3 delivery charge. Server also accepts 4 grand total."
+        is_stackable:
+          type: "boolean"
+          description: "Only when changed. Always false; not read by the server."
+        priority:
+          type: "integer"
+          description: "Only when changed. Always 1; not read by the server."
+        currency_code:
+          type: "string"
+          description: "Only when changed. Exactly 3 characters (server check). Use the value the console sends."
+        apply_on_discounted_items:
+          type: "boolean"
+          description: "Only when changed. Whether the promo also applies to items that already have a discount."
+        promo_bearer:
+          type: "integer"
+          description: "Only when changed. Who pays the discount: 1 merchant (default), 2 admin, 3 split. Required by the server."
+        admin_share_percent:
+          type: "number"
+          description: "Only when changed. Admin's share 0-100, required when promo_bearer is 3; null otherwise (server rejects a value with bearer 1 or 2)."
+        image_url:
+          type: "string"
+          description: "Only when changed. URL returned by `POST /api/v1/catalog/upload-to-s3`, or \"\". Server: must be a valid URL when not empty."
+        is_draft:
+          type: "string"
+          description: "Sent only when the draft state changes: \"active\" (Update Promotion on a draft) or \"draft\" (Save Draft on a published promotion)."
+        visibility:
+          type: "integer"
+          description: "Only when changed. 1 public (listed to customers), 2 hidden (customer must type the code), 3 auto-apply."
+        user_segment:
+          type: "integer"
+          description: "Only when changed. 1 all customers, 2 new customers, 3 existing customers."
+        display_on:
+          type: "integer"
+          description: "Only when changed. 1 home, 2 cart/checkout, 3 both (default)."
+        cities:
+          type: "array"
+          items:
+            type: "integer"
+          description: "Only when changed. City ids from `GET /api/v1/users/cities` when \"Select Cities\" is on (\"All Cities\" sends every loaded id); [] for Entire Marketplace or when the switch is off."
+        scope_level:
+          type: "integer"
+          description: "Only when changed. \"Apply Promotion To\": 1 Entire Marketplace (not shown to merchants), 2 Specific Stores / Store Level, 3 Specific Categories/Products."
+        stores:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "Required in each stores entry. Store id from `POST /api/v1/users/store/list` (data[].store_id, else data[].user_id). Merchants: their own store id."
+              outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Only when changed. Outlet ids from `POST /api/v1/users/outlets/list` (scope_level 2); [] for scope_level 3."
+            required:
+              - "store_id"
+          description: "Replaces all store/outlet mappings. Required with scope_level 2 or 3; each store_id non-zero."
+        schedule_mode:
+          type: "integer"
+          description: "Only when changed. 1 always active, 2 specific period, 3 recurring."
+        start_at:
+          type: "string"
+          format: "date-time"
+          description: "Only when changed. Modes 2 and 3 (required by the server there). The form sends the chosen date at 00:00:00Z. Date pickers do not allow past dates."
+        end_at:
+          type: "string"
+          format: "date-time"
+          description: "null clears the end date (recurring \"Never ends\"; the console sends it on every save in that case). Server refuses null when schedule_mode 1 is sent in the same call."
+        is_recurring:
+          type: "boolean"
+          description: "Only when changed. false for mode 2, true for mode 3 (omitted for mode 1)."
+        recurrence_type:
+          type: "integer"
+          description: "Only when changed. Mode 3 only: 1 daily, 2 weekly, 3 monthly."
+        daily_slots:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              start_time:
+                type: "string"
+                pattern: "^\\d{2}:\\d{2}(:\\d{2})?$"
+                description: "Only when changed. HH:MM, 24-hour."
+              end_time:
+                type: "string"
+                pattern: "^\\d{2}:\\d{2}(:\\d{2})?$"
+                description: "Only when changed. HH:MM, 24-hour, after start_time."
+          description: "Only when changed. Daily: one slot; start and end time required, end after start."
+        weekly_schedule:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              day_of_week:
+                type: "integer"
+                description: "Only when changed. 1 Monday ... 7 Sunday."
+              all_day:
+                type: "boolean"
+                description: "Only when changed. true sends one slot 00:00-23:59."
+              time_slots:
+                type: "array"
+                items:
+                  type: "object"
+                description: "Only when changed. {start_time, end_time} HH:MM; end after start."
+          description: "Only when changed. Weekly: one entry per chosen weekday (server: at least one). Custom times: at least one slot per day, slots must not overlap."
+        monthly_type:
+          type: "string"
+          description: "Only when changed. Monthly: \"FIXED_DATE\" or \"RELATIVE_DATE\"."
+        day_of_month:
+          type: "integer"
+          description: "Only when changed. FIXED_DATE: 1-31; null for RELATIVE_DATE."
+        week_of_month:
+          type: "integer"
+          description: "Only when changed. RELATIVE_DATE: 1-5 (5 = last); null for FIXED_DATE."
+        day_of_week:
+          type: "integer"
+          description: "Only when changed. RELATIVE_DATE: 1 Monday ... 7 Sunday; null for FIXED_DATE."
+        monthly_slots:
+          type: "array"
+          items:
+            type: "object"
+          description: "Only when changed. One {start_time, end_time}; all day = 00:00-23:59; custom: end after start."
+        milestone_value:
+          type: "integer"
+          description: "Only when changed. 0 none; 1 = \"First order only\"; 5, 10, 15 or a custom number > 0 = \"Advanced rules\" (reward on the Nth order). First order only and Advanced rules are mutually exclusive."
+        reward_type:
+          type: "integer"
+          description: "Only when changed. Same as promo_type when milestone_value > 0, else null. Not read by the server."
+        reward_value:
+          type: "number"
+          description: "Only when changed. Same as discount_value when milestone_value > 0, else 0. Not read by the server."
+    ConsoleUpdatePromotionResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleEnableOrDisablePromotionRequest:
+      type: "object"
+      properties:
+        is_enabled:
+          type: "boolean"
+          description: "true = on, false = off."
+      required:
+        - "is_enabled"
+    ConsoleEnableOrDisablePromotionResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleDeletePromotionResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleListDiscountsRequest:
+      type: "object"
+      properties:
+        page:
+          type: "integer"
+          description: "Always 1 (server: >= 1)."
+        limit:
+          type: "integer"
+          description: "Always 10 (server: 1-100)."
+        status:
+          type: "string"
+          description: "Tab: \"active\" (Live), \"scheduled\", \"expired\", \"inactive\"; omitted for All. Server also accepts \"draft\"."
+        search:
+          type: "string"
+          description: "Discount name; omitted when empty. Server max 100 characters."
+    ConsoleListDiscountsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            data:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  discount_id:
+                    type: "string"
+                    format: "uuid"
+                  name:
+                    type: "string"
+                  description:
+                    type: "string"
+                  discount_type:
+                    type: "integer"
+                  discount_value:
+                    type: "integer"
+                  min_item_price:
+                    type: "integer"
+                  max_item_price:
+                    type: "integer"
+                  scope_type:
+                    type: "integer"
+                  status:
+                    type: "string"
+                  is_active:
+                    type: "boolean"
+                  start_date:
+                    type: "string"
+                    format: "date-time"
+                  end_date:
+                    type: "string"
+                    format: "date-time"
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleCreateDiscountRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Form: required (not blank). Server: 1-50 characters."
+        description:
+          type: "string"
+          description: "Omitted when empty. Server: max 100 characters."
+        discount_type:
+          type: "integer"
+          description: "The form offers only 1 (percentage)."
+        discount_value:
+          type: "number"
+          description: "> 0; percentage at most 100 (form and server). Decimals allowed; the % sign is stripped."
+        scope_type:
+          type: "integer"
+          description: "\"Apply Promotion To\": 1 Entire Marketplace (not shown to merchants), 2 Specific Stores / Store Level."
+        start_date:
+          type: "string"
+          format: "date-time"
+          description: "Chosen date and time in the browser's time zone, sent as UTC ISO-8601 (default today 01:00 AM local)."
+        end_date:
+          type: "string"
+          format: "date-time"
+          description: "Only with \"Set End Date\" (default time 11:59 PM local). Must be after start_date; on the same day the end time must be after the start time."
+        stores:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "Store id from `POST /api/v1/users/store/list` (> 0). Merchants: their own store id."
+              outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlet ids from `POST /api/v1/users/outlets/list` (is_discount true); ticking a whole store sends all loaded outlet ids."
+            required:
+              - "store_id"
+          description: "scope_type 2: at least one store (form and server). scope_type 1: [] (server rejects stores here)."
+        is_active:
+          type: "boolean"
+          description: "Sent as true only for scope_type 1."
+      required:
+        - "name"
+        - "discount_type"
+        - "discount_value"
+        - "scope_type"
+        - "start_date"
+    ConsoleCreateDiscountResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleUpdateDiscountRequest:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "Server: 1-50 characters."
+        description:
+          type: "string"
+          description: "Server: max 100 characters."
+        discount_type:
+          type: "integer"
+          description: "Sent only if changed; not read by the update."
+        discount_value:
+          type: "number"
+          description: "> 0; percentage at most 100 (form check)."
+        scope_type:
+          type: "integer"
+          description: "1 or 2. Changing it clears the old store/outlet mappings; moving to 2 needs stores (form and server)."
+        start_date:
+          type: "string"
+          format: "date-time"
+          description: "As in `POST /api/v1/marketing/discounts`."
+        end_date:
+          type: "string"
+          format: "date-time"
+          description: "As in `POST /api/v1/marketing/discounts`; the console sends null when \"Set End Date\" is unticked."
+        stores:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "From `POST /api/v1/users/store/list` (> 0)."
+              outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "From `POST /api/v1/users/outlets/list`."
+            required:
+              - "store_id"
+          description: "Sent when the selection or scope changes; replaces the mappings. [] when moving to Entire Marketplace."
+    ConsoleUpdateDiscountResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleEnableOrDisableDiscountRequest:
+      type: "object"
+      properties:
+        is_active:
+          type: "boolean"
+          description: "true = on, false = off (server: required)."
+      required:
+        - "is_active"
+    ConsoleEnableOrDisableDiscountResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+    ConsoleDeleteDiscountResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties:
+            request_id:
+              type: "string"
+              format: "uuid"
+            timestamp:
+              type: "string"
+              format: "date-time"
+  responses:
+    BadRequest:
+      description: "Invalid input (INVALID_INPUT, VALIDATION_FAILED, MISSING_REQUIRED_FIELD). Field errors are in error.details."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: "Resource not found (RESOURCE_NOT_FOUND)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: "No token, or an expired or invalid token. The gateway answers before the service, with {error}. Refresh the token and retry once."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EdgeError"
+          example:
+            error: "authorization required (Bearer token or API key)"
+  parameters:
+    AcceptLanguage:
+      name: "Accept-Language"
+      in: "header"
+      required: false
+      description: "Language of error messages. Defaults to en."
+      schema:
+        type: "string"
+        example: "en"

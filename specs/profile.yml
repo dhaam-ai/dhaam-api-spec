@@ -10,15 +10,38 @@ servers:
 tags:
   - name: profile-outlets
     description: Outlet creation, hours and delivery basics for a store.
+  - name: "profile-console-outlet"
+    description: "Console: outlets, outlet settings and hours, holidays, regions and geofences."
+  - name: "profile-console-settings"
+    description: "Console: general settings and tax rules."
+  - name: "profile-console-login"
+    description: "Console sign-in for manager and outlet accounts (tokens for the console calls)."
 paths:
   /api/v1/profile/outlets:
     post:
       tags:
         - profile-outlets
+        - profile-console-outlet
       operationId: profile_addOutlet
       summary: Add an outlet to a store
       description: >-
         Adds an outlet to a store with its location, delivery schedules (hours), pickup schedules and delivery basics. Requires a Bearer token. Schedules are optional here; send them to set the opening hours. The response confirms creation and does not return the new outlet id. Use the store id of the store to make orderable. Settings in the same request body (order settings, notification settings, business settings, delivery surge, holiday overrides and region ids) are out of scope and not documented here.
+
+        Console use (staging):
+
+        - Outlets tab: Add Outlet dialog Save (Outlet > Location tab).
+
+        - Body fields the console sends: outlet_name (string, required); description (string); username (string, required); email (string, required); phone_number (string, required); country_code (string); password_hash (string, required); store_id (string, required); location_address (string, required); latitude (number, required); longitude (number, required); delivery_schedules (object[]); delivery_schedules[].day_of_week (integer, required); delivery_schedules[].slot_number (integer, required); delivery_schedules[].open_time (time, required); delivery_schedules[].close_time (time, required); delivery_schedules[].is_closed (boolean, required); delivery_schedules[].schedule_type (integer, required); delivery_schedules[].delivery_mode (integer, required); delivery_schedules[].is_active (boolean, required); delivery_schedules[].effective_date (date, required); delivery_schedules[].expiry_date (date, required); delivery_schedules[].holiday_id (integer, required); pickup_schedules (object[]); outlet_schedules (object[]); delivery_modes (object[]); is_pickup_timing (boolean); lang (string); region_ids (integer[]).
+
+        - Response fields the console reads: success, data.
+
+        - Side effect: creates an outlet and its outlet login (email + password). The outlet can appear on the customer shop site once active and inside a delivery area.
+
+        - Use a fresh qa.tester+NN@example.com address per run. Never use a real password: <test password> stands for one that meets the rules.
+
+        - The list (`POST /api/v1/users/outlets/list`) reloads after the save to get the new outlet_uuid.
+
+        - Console source: dh-settings-react staging (95470c8).
       security:
         - bearerAuth: []
       parameters:
@@ -86,10 +109,39 @@ paths:
     put:
       tags:
         - profile-outlets
+        - profile-console-outlet
       operationId: profile_updateOutlet
       summary: Update an outlet's details, hours and delivery basics
       description: >-
         Updates an outlet. Send only the fields to change; every field is optional. Requires a Bearer token. Hours replace by mode: sending delivery_schedules replaces the delivery rows (delivery_mode 1) and sending pickup_schedules replaces the pickup rows (delivery_mode 2). A list that is omitted or empty leaves that mode's rows as they are. Settings in the same request body (order settings, notification settings, business settings, delivery surge, holiday overrides and region ids) are out of scope.
+
+        Console use (staging):
+
+        - Outlet Information → Save: name, description, order rules, scheduled order slots, delivery settings and surge, delivery and pickup hours (Outlet > Outlet Information).
+
+        - Outlets tab on the previous build: the pencil opened the Add Outlet dialog in edit mode (Outlet > Location tab). Staging no longer calls it from this screen.
+
+        - The console calls it as PUT /api/v1/profile/outlets/{outlet_uuid}.
+
+        - Body fields the console sends: outlet_id (integer); outlet_name (string, required); description (string); username (string); email (string); store_id (string, required); location_address (string); latitude (number); longitude (number); min_order_amount (number); max_order_amount (number); preparation_time (integer); dynamic_preparation_time (boolean); time_range_slot (integer); max_orders_per_slot (integer); is_royalty_enabled (boolean); royalty_type (string); royalty_rate (number); delivery[].delivery_managed_by (integer, required); delivery[].is_default (boolean); delivery[].delivery_settings.delivery_timing_type (string); delivery[].delivery_settings.delivery_time_minutes (integer); delivery[].delivery_settings.delivery_charge_type (string); delivery[].delivery_settings.delivery_charge (number); delivery[].delivery_settings.delivery_charge_surge_enabled (boolean); delivery[].delivery_settings.api_key_timing (string); delivery[].delivery_settings.api_key_charge (string); delivery_surge[].id (uuid); delivery_surge[].start_time (string); delivery_surge[].end_time (string); delivery_surge[].surge_value (number); delivery_surge[].outlet_id (integer); delivery_surge[].region_id (integer); order_settings.min_order_amount (number); order_settings.max_order_amount (number); order_settings.prep_time_minutes (integer); order_settings.auto_accept_order (boolean); order_settings.is_max_orders_per_slot (boolean); order_settings.dynamic_preperation_enabled (boolean); order_settings.cancel_after_minutes (integer).
+
+        - Response fields the console reads: data, message, success.
+
+        - Side effect: changes the outlet's opening hours, ordering rules and delivery charges on the customer shop site right away. The schedules sent replace all existing delivery and pickup hours of the outlet.
+
+        - Ordering: load the outlet with `GET /api/v1/users/outlets/{id}` first and send its values back; only change what you test.
+
+        - Use only dummy provider keys in api_key_timing / api_key_charge.
+
+        - After saving, reload with `GET /api/v1/users/outlets/{id}` and compare every field you changed (hours, surge slots, royalty, order settings).
+
+        - Send outlet_name of 51 characters or digits only; the UI blocks it, check what the API does.
+
+        - Removed on staging: the pencil now opens the outlet information screen (`GET /api/v1/users/outlets/{id}`); editing moved there.
+
+        - Side effect: changes the outlet name, address and hours shown on the customer shop site. password_hash is sent only when a new one is typed.
+
+        - Console source: dh-settings-react staging (95470c8); dh-store-react staging (3b5c822).
       security:
         - bearerAuth: []
       parameters:
@@ -148,6 +200,720 @@ paths:
           $ref: "#/components/responses/InternalError"
       x-todo: >-
         The handler returns 400 when the outlet id is empty. Not-found and cross-tenant error types are not verified; the usecase returns them. The EditOutletRequest fields are all optional, so the minimum body is not fixed here.
+  /api/v1/profile/signup-templates:
+    get:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleListSignupTemplates"
+      summary: "List signup templates"
+      description: |-
+        Signup templates panel: list for the Customer or Store tab, and after every change (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: none (read only).
+        - The UI sends no query: it loads every template and splits them by template_type and search text in the browser. The server also accepts template_type, is_active, page and page_size (default 20, max 100).
+
+        Response fields the console reads: `data.items[].id`, `data.items[].name`, `data.items[].description`, `data.items[].template_type`, `data.items[].is_active`, `data.items[].created_at`, `data.items[].updated_at`, `data.items[].signup_template_fields[].field_key`, `data.items[].signup_template_fields[].label_text`, `data.items[].signup_template_fields[].field_type`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListSignupTemplatesResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: "00000000-0000-4000-8000-000000000901"
+                      name: "QA customer sign-up"
+                      description: ""
+                      template_type: "customer"
+                      is_active: true
+                      created_at: "2026-11-20T10:30:00Z"
+                      updated_at: "2026-11-20T10:30:00Z"
+                      signup_template_fields:
+                        - field_key: "full_name"
+                          label_text: "Full name"
+                          field_type: "text"
+                          placeholder: "Your name"
+                          is_required: true
+                          is_enabled: true
+                          sort_order: 0
+                          validation_rules:
+                            min_length: 2
+                            max_length: 60
+                          options: []
+                          default_value: ""
+                  total: 1
+                  page: 1
+                  per_page: 20
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleCreateSignupTemplate"
+      summary: "Create signup template"
+      description: |-
+        Signup templates panel: Create template and Duplicate (a copy named "Copy of <name>", inactive) (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: a new template for the tenant; it is used by the customer shop site / merchant sign-up only when it is active and the matching signup_template_enabled switch (`PUT /api/v1/users/tenant/update`) is on.
+        - Returns the new template's id used by `GET /api/v1/profile/signup-templates/{template_id}`, `PUT /api/v1/profile/signup-templates/{template_id}`, `PATCH /api/v1/profile/signup-templates/{template_id}/status` and `DELETE /api/v1/profile/signup-templates/{template_id}`.
+
+        Response fields the console reads: `data.id`, `data.name`, `data.description`, `data.template_type`, `data.is_active`, `data.created_at`, `data.updated_at`, `data.signup_template_fields[].field_key`, `data.signup_template_fields[].label_text`, `data.signup_template_fields[].field_type`, `data.signup_template_fields[].placeholder`, `data.signup_template_fields[].is_required`, `data.signup_template_fields[].is_enabled`, `data.signup_template_fields[].sort_order`, `data.signup_template_fields[].validation_rules`, `data.signup_template_fields[].options`, `data.signup_template_fields[].default_value`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleCreateSignupTemplateRequest"
+            examples:
+              general_settings:
+                summary: "Signup templates panel: Create template and Duplicate (a copy named \"Copy of <name>\", inactive)."
+                value:
+                  template_type: "customer"
+                  name: "QA customer sign-up"
+                  description: ""
+                  is_active: true
+                  signup_template_fields:
+                    - field_key: "full_name"
+                      label_text: "Full name"
+                      field_type: "text"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      placeholder: "Your name"
+                      validation_rules:
+                        min_length: 2
+                        max_length: 60
+                      options: []
+                    - field_key: "diet"
+                      label_text: "Diet"
+                      field_type: "select"
+                      is_required: false
+                      is_enabled: true
+                      sort_order: 1
+                      placeholder: ""
+                      validation_rules: {}
+                      options:
+                        - value: "vegetarian"
+                          label: "Vegetarian"
+                        - value: "vegan"
+                          label: "Vegan"
+              duplicate_store_template:
+                summary: "Duplicate (store template)"
+                value:
+                  template_type: "store"
+                  name: "Copy of QA store sign-up"
+                  description: ""
+                  is_active: false
+                  signup_template_fields:
+                    - field_key: "business_name"
+                      label_text: "Business name"
+                      field_type: "text"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      placeholder: ""
+                      validation_rules: {}
+                      options: []
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCreateSignupTemplateResponse"
+              example:
+                success: true
+                data:
+                  id: "00000000-0000-4000-8000-000000000901"
+                  name: "QA customer sign-up"
+                  description: ""
+                  template_type: "customer"
+                  is_active: true
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-20T10:30:00Z"
+                  signup_template_fields:
+                    - field_key: "full_name"
+                      label_text: "Full name"
+                      field_type: "text"
+                      placeholder: "Your name"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      validation_rules:
+                        min_length: 2
+                        max_length: 60
+                      options: []
+                      default_value: ""
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/profile/signup-templates/{template_id}:
+    get:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleOpenSignupTemplate"
+      summary: "Open signup template"
+      description: |-
+        Signup templates panel: selecting a template loads it into the editor (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: none (read only).
+
+        Response fields the console reads: `data.id`, `data.name`, `data.description`, `data.template_type`, `data.is_active`, `data.created_at`, `data.updated_at`, `data.signup_template_fields[].field_key`, `data.signup_template_fields[].label_text`, `data.signup_template_fields[].field_type`, `data.signup_template_fields[].placeholder`, `data.signup_template_fields[].is_required`, `data.signup_template_fields[].is_enabled`, `data.signup_template_fields[].sort_order`, `data.signup_template_fields[].validation_rules`, `data.signup_template_fields[].options`, `data.signup_template_fields[].default_value`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "template_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/profile/signup-templates`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleOpenSignupTemplateResponse"
+              example:
+                success: true
+                data:
+                  id: "00000000-0000-4000-8000-000000000901"
+                  name: "QA customer sign-up"
+                  description: ""
+                  template_type: "customer"
+                  is_active: true
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-20T10:30:00Z"
+                  signup_template_fields:
+                    - field_key: "full_name"
+                      label_text: "Full name"
+                      field_type: "text"
+                      placeholder: "Your name"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      validation_rules:
+                        min_length: 2
+                        max_length: 60
+                      options: []
+                      default_value: ""
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleUpdateSignupTemplate"
+      summary: "Update signup template"
+      description: |-
+        Signup templates panel: Save on an existing template (name, description and the full field list) (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: an active template changes the sign-up form on the customer shop site (customer) or merchant sign-up (store) at once.
+        - The field list replaces the saved one. Needs a template from `GET /api/v1/profile/signup-templates` or `POST /api/v1/profile/signup-templates`.
+
+        Response fields the console reads: `data.id`, `data.name`, `data.description`, `data.template_type`, `data.is_active`, `data.created_at`, `data.updated_at`, `data.signup_template_fields[].field_key`, `data.signup_template_fields[].label_text`, `data.signup_template_fields[].field_type`, `data.signup_template_fields[].placeholder`, `data.signup_template_fields[].is_required`, `data.signup_template_fields[].is_enabled`, `data.signup_template_fields[].sort_order`, `data.signup_template_fields[].validation_rules`, `data.signup_template_fields[].options`, `data.signup_template_fields[].default_value`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "template_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/profile/signup-templates`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateSignupTemplateRequest"
+            example:
+              template_type: "customer"
+              name: "QA customer sign-up v2"
+              description: ""
+              is_active: true
+              signup_template_fields:
+                - field_key: "full_name"
+                  label_text: "Full name"
+                  field_type: "text"
+                  is_required: true
+                  is_enabled: true
+                  sort_order: 0
+                  placeholder: "Your name"
+                  validation_rules:
+                    min_length: 2
+                    max_length: 60
+                  options: []
+                - field_key: "diet"
+                  label_text: "Diet"
+                  field_type: "select"
+                  is_required: false
+                  is_enabled: true
+                  sort_order: 1
+                  placeholder: ""
+                  validation_rules: {}
+                  options:
+                    - value: "vegetarian"
+                      label: "Vegetarian"
+                    - value: "vegan"
+                      label: "Vegan"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateSignupTemplateResponse"
+              example:
+                success: true
+                data:
+                  id: "00000000-0000-4000-8000-000000000901"
+                  name: "QA customer sign-up v2"
+                  description: ""
+                  template_type: "customer"
+                  is_active: true
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-20T10:30:00Z"
+                  signup_template_fields:
+                    - field_key: "full_name"
+                      label_text: "Full name"
+                      field_type: "text"
+                      placeholder: "Your name"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      validation_rules:
+                        min_length: 2
+                        max_length: 60
+                      options: []
+                      default_value: ""
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleDeleteSignupTemplate"
+      summary: "Delete signup template"
+      description: |-
+        Signup templates panel: Delete after confirmation (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Destructive: removes the template (soft delete on the server). Delete only templates created by `POST /api/v1/profile/signup-templates`.
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "template_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/profile/signup-templates`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteSignupTemplateResponse"
+              example:
+                success: true
+                data: "deleted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/profile/signup-templates/{template_id}/status:
+    patch:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleActivateOrDeactivateSignupTemplate"
+      summary: "Activate or deactivate signup template"
+      description: |-
+        Signup templates panel: the active switch of a template (General settings and tax > General settings).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: activating changes the live sign-up form; deactivating removes it.
+        - No request body.
+
+        Response fields the console reads: `data.id`, `data.name`, `data.description`, `data.template_type`, `data.is_active`, `data.created_at`, `data.updated_at`, `data.signup_template_fields[].field_key`, `data.signup_template_fields[].label_text`, `data.signup_template_fields[].field_type`, `data.signup_template_fields[].placeholder`, `data.signup_template_fields[].is_required`, `data.signup_template_fields[].is_enabled`, `data.signup_template_fields[].sort_order`, `data.signup_template_fields[].validation_rules`, `data.signup_template_fields[].options`, `data.signup_template_fields[].default_value`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "template_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/profile/signup-templates`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - name: "active"
+          in: "query"
+          required: true
+          description: "true to activate, false to deactivate."
+          schema:
+            type: "boolean"
+            example: "true"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleActivateOrDeactivateSignupTemplateResponse"
+              example:
+                success: true
+                data:
+                  id: "00000000-0000-4000-8000-000000000901"
+                  name: "QA customer sign-up"
+                  description: ""
+                  template_type: "customer"
+                  is_active: true
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-20T10:30:00Z"
+                  signup_template_fields:
+                    - field_key: "full_name"
+                      label_text: "Full name"
+                      field_type: "text"
+                      placeholder: "Your name"
+                      is_required: true
+                      is_enabled: true
+                      sort_order: 0
+                      validation_rules:
+                        min_length: 2
+                        max_length: 60
+                      options: []
+                      default_value: ""
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/profile/stores:
+    get:
+      tags:
+        - "profile-console-settings"
+      operationId: "profile_consoleStoresAssignedToTheManager"
+      summary: "Stores assigned to the manager (staging only)"
+      description: |-
+        Tax tab for a Manager with specific stores: the store ids the store picker and lists are limited to (General settings and tax > Tax).
+
+        Roles that use it in the console: Manager.
+
+        Staging only: on the staging branch, not yet released to production.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Needs another console call first.
+
+        Response fields the console reads: `data.items[].id`, `data.items[].assigned`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "manager_id"
+          in: "query"
+          required: true
+          description: "data.items[].id from another console call."
+          schema:
+            type: "integer"
+            example: "2301"
+        - name: "assigned"
+          in: "query"
+          required: true
+          description: "true."
+          schema:
+            type: "boolean"
+            example: "true"
+        - name: "page"
+          in: "query"
+          required: false
+          description: "1."
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "page_size"
+          in: "query"
+          required: false
+          description: "100."
+          schema:
+            type: "integer"
+            example: "100"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleStoresAssignedToTheManagerResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: "2001"
+                      assigned: true
+                  total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/profile/outlets/{outlet_uuid}/delete:
+    post:
+      tags:
+        - "profile-console-outlet"
+      operationId: "profile_consoleDeleteOutlet"
+      summary: "Delete outlet"
+      description: |-
+        Outlets tab: row Delete after confirmation (Outlet > Location tab).
+
+        Roles that use it in the console: Admin, Manager, Merchant (own store).
+
+        Test notes:
+        - Destructive: deletes the outlet and its login. Delete only outlets created by `POST /api/v1/profile/outlets`.
+        - Changed on staging: the UI now shows the server's error message.
+
+        Response fields the console reads: `success`, `data`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "outlet_uuid"
+          in: "path"
+          required: true
+          description: "data[].outlet_uuid from `POST /api/v1/users/outlets/list`"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000912"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleDeleteOutletRequest"
+            example:
+              store_id: "2001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteOutletResponse"
+              example:
+                success: true
+                data: "Outlet deleted successfully"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/profile/managers/login:
+    post:
+      tags:
+        - "profile-console-login"
+      operationId: "profile_managerLogin"
+      summary: "Manager login for a bearer token"
+      description: |-
+        Public, no token is needed. Rate-limited. Password sign-in for a console manager account. Sign-in order for the console: POST /api/v1/auth/tenant-by-domain (tenant UUID), POST /api/v1/auth/check-user (the account's roles), then the login for that role: admin POST /api/v1/users/tenant/login, merchant POST /api/v1/users/store/login, manager POST /api/v1/profile/managers/login, outlet POST /api/v1/profile/outlets/login.
+
+        Send data.id_token as `Authorization: Bearer <id_token>` on every console call; it is valid for 60 minutes. Renew it with POST /api/v1/auth/refresh (refresh_token, user_id = data.user.user_id, tenant_id, role 3), or sign in again. Use synthetic test accounts only; never store a returned token in a spec.
+      x-security-note: "Credential endpoint. Rate-limited. Use only synthetic test accounts."
+      security: []
+      parameters:
+        - name: "lang"
+          in: "query"
+          required: false
+          description: "Response language. Defaults to en."
+          schema:
+            type: "string"
+            example: "en"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleLoginRequest"
+            example:
+              email: "manager@example.com"
+              password: "{{password}}"
+              tenant_id: "{{tenantId}}"
+              device_info:
+                device_id: "qa-device-01"
+                device_name: "Web Browser"
+                device_type: "web"
+                os_version: "MacIntel"
+                app_version: "1.0.0"
+                user_agent: "Mozilla/5.0"
+      responses:
+        "200":
+          description: "Signed in. Tokens are in data."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleLoginResponse"
+              example:
+                success: true
+                data:
+                  id_token: "{{idToken}}"
+                  access_token: "{{accessToken}}"
+                  refresh_token: "{{refreshToken}}"
+                  expires_in: 3600
+                  token_type: "Bearer"
+                  user:
+                    user_id: "{{userId}}"
+                    email: "manager@example.com"
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "Sign-in refused, for example a wrong password. The status follows the error type in the envelope."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/profile/outlets/login:
+    post:
+      tags:
+        - "profile-console-login"
+      operationId: "profile_outletLogin"
+      summary: "Outlet user login for a bearer token"
+      description: |-
+        Public, no token is needed. Rate-limited. Password sign-in for a console outlet account. Sign-in order for the console: POST /api/v1/auth/tenant-by-domain (tenant UUID), POST /api/v1/auth/check-user (the account's roles), then the login for that role: admin POST /api/v1/users/tenant/login, merchant POST /api/v1/users/store/login, manager POST /api/v1/profile/managers/login, outlet POST /api/v1/profile/outlets/login.
+
+        Send data.id_token as `Authorization: Bearer <id_token>` on every console call; it is valid for 60 minutes. Renew it with POST /api/v1/auth/refresh (refresh_token, user_id = data.user.user_id, tenant_id, role 101), or sign in again. Use synthetic test accounts only; never store a returned token in a spec.
+      x-security-note: "Credential endpoint. Rate-limited. Use only synthetic test accounts."
+      security: []
+      parameters:
+        - name: "lang"
+          in: "query"
+          required: false
+          description: "Response language. Defaults to en."
+          schema:
+            type: "string"
+            example: "en"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleLoginRequest"
+            example:
+              email: "outlet@example.com"
+              password: "{{password}}"
+              tenant_id: "{{tenantId}}"
+              device_info:
+                device_id: "qa-device-01"
+                device_name: "Web Browser"
+                device_type: "web"
+                os_version: "MacIntel"
+                app_version: "1.0.0"
+                user_agent: "Mozilla/5.0"
+      responses:
+        "200":
+          description: "Signed in. Tokens are in data."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleLoginResponse"
+              example:
+                success: true
+                data:
+                  id_token: "{{idToken}}"
+                  access_token: "{{accessToken}}"
+                  refresh_token: "{{refreshToken}}"
+                  expires_in: 3600
+                  token_type: "Bearer"
+                  user:
+                    user_id: "{{userId}}"
+                    email: "outlet@example.com"
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "Sign-in refused, for example a wrong password. The status follows the error type in the envelope."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   securitySchemes:
     bearerAuth:
@@ -169,6 +935,18 @@ components:
             $ref: "#/components/schemas/ErrorEnvelope"
     InternalError:
       description: Internal error. The message is masked; no details are returned.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: "Resource not found (RESOURCE_NOT_FOUND)."
       content:
         application/json:
           schema:
@@ -347,3 +1125,523 @@ components:
           example: 20
         delivery_timing_type:
           type: string
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleListSignupTemplatesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "string"
+                    format: "uuid"
+                  name:
+                    type: "string"
+                  description:
+                    type: "string"
+                  template_type:
+                    type: "string"
+                  is_active:
+                    type: "boolean"
+                  created_at:
+                    type: "string"
+                    format: "date-time"
+                  updated_at:
+                    type: "string"
+                    format: "date-time"
+                  signup_template_fields:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        field_key:
+                          type: "string"
+                        label_text:
+                          type: "string"
+                        field_type:
+                          type: "string"
+                        placeholder:
+                          type: "string"
+                        is_required:
+                          type: "boolean"
+                        is_enabled:
+                          type: "boolean"
+                        sort_order:
+                          type: "integer"
+                        validation_rules:
+                          type: "object"
+                          properties:
+                            min_length:
+                              type: "integer"
+                            max_length:
+                              type: "integer"
+                        options:
+                          type: "array"
+                          items: {}
+                        default_value:
+                          type: "string"
+            total:
+              type: "integer"
+            page:
+              type: "integer"
+            per_page:
+              type: "integer"
+    ConsoleOpenSignupTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+              format: "uuid"
+            name:
+              type: "string"
+            description:
+              type: "string"
+            template_type:
+              type: "string"
+            is_active:
+              type: "boolean"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            signup_template_fields:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  field_key:
+                    type: "string"
+                  label_text:
+                    type: "string"
+                  field_type:
+                    type: "string"
+                  placeholder:
+                    type: "string"
+                  is_required:
+                    type: "boolean"
+                  is_enabled:
+                    type: "boolean"
+                  sort_order:
+                    type: "integer"
+                  validation_rules:
+                    type: "object"
+                    properties:
+                      min_length:
+                        type: "integer"
+                      max_length:
+                        type: "integer"
+                  options:
+                    type: "array"
+                    items: {}
+                  default_value:
+                    type: "string"
+    ConsoleCreateSignupTemplateRequest:
+      type: "object"
+      properties:
+        template_type:
+          type: "string"
+          description: "\"customer\" or \"store\" (the active tab)."
+        name:
+          type: "string"
+          description: "Required (UI); server: 1-255 characters."
+        description:
+          type: "string"
+          description: "Empty string when not set."
+        is_active:
+          type: "boolean"
+          description: "Sent by the UI; status changes go through `PATCH /api/v1/profile/signup-templates/{template_id}/status`."
+        signup_template_fields:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              field_key:
+                type: "string"
+                description: "Required (UI)."
+              label_text:
+                type: "string"
+                description: "Required (UI and server)."
+              field_type:
+                type: "string"
+                description: "text, textarea, number, email, phone, date, select, multiselect, checkbox, radio, address, file, image_upload, toggle_switch."
+              is_required:
+                type: "boolean"
+              is_enabled:
+                type: "boolean"
+              sort_order:
+                type: "integer"
+                description: "0-based position."
+              placeholder:
+                type: "string"
+              validation_rules:
+                type: "object"
+                description: "Per type, e.g. min_length, max_length, min_value, max_value, regex, allowed_extensions, max_file_size. Max length cannot be below min length (UI)."
+              options:
+                type: "array"
+                items:
+                  type: "object"
+                description: "Required for select, multiselect and radio: [{value, label}], at least the non-empty options typed (UI)."
+            required:
+              - "field_key"
+              - "label_text"
+              - "field_type"
+          description: "The form fields in display order."
+      required:
+        - "template_type"
+        - "name"
+    ConsoleCreateSignupTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+              format: "uuid"
+            name:
+              type: "string"
+            description:
+              type: "string"
+            template_type:
+              type: "string"
+            is_active:
+              type: "boolean"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            signup_template_fields:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  field_key:
+                    type: "string"
+                  label_text:
+                    type: "string"
+                  field_type:
+                    type: "string"
+                  placeholder:
+                    type: "string"
+                  is_required:
+                    type: "boolean"
+                  is_enabled:
+                    type: "boolean"
+                  sort_order:
+                    type: "integer"
+                  validation_rules:
+                    type: "object"
+                    properties:
+                      min_length:
+                        type: "integer"
+                      max_length:
+                        type: "integer"
+                  options:
+                    type: "array"
+                    items: {}
+                  default_value:
+                    type: "string"
+    ConsoleUpdateSignupTemplateRequest:
+      type: "object"
+      properties:
+        template_type:
+          type: "string"
+          description: "\"customer\" or \"store\" (the active tab)."
+        name:
+          type: "string"
+          description: "Required (UI); server: 1-255 characters."
+        description:
+          type: "string"
+          description: "Empty string when not set."
+        is_active:
+          type: "boolean"
+          description: "Sent by the UI; status changes go through `PATCH /api/v1/profile/signup-templates/{template_id}/status`."
+        signup_template_fields:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              field_key:
+                type: "string"
+                description: "Required (UI)."
+              label_text:
+                type: "string"
+                description: "Required (UI and server)."
+              field_type:
+                type: "string"
+                description: "text, textarea, number, email, phone, date, select, multiselect, checkbox, radio, address, file, image_upload, toggle_switch."
+              is_required:
+                type: "boolean"
+              is_enabled:
+                type: "boolean"
+              sort_order:
+                type: "integer"
+                description: "0-based position."
+              placeholder:
+                type: "string"
+              validation_rules:
+                type: "object"
+                description: "Per type, e.g. min_length, max_length, min_value, max_value, regex, allowed_extensions, max_file_size. Max length cannot be below min length (UI)."
+              options:
+                type: "array"
+                items:
+                  type: "object"
+                description: "Required for select, multiselect and radio: [{value, label}], at least the non-empty options typed (UI)."
+            required:
+              - "field_key"
+              - "label_text"
+              - "field_type"
+          description: "The form fields in display order."
+      required:
+        - "template_type"
+        - "name"
+    ConsoleUpdateSignupTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+              format: "uuid"
+            name:
+              type: "string"
+            description:
+              type: "string"
+            template_type:
+              type: "string"
+            is_active:
+              type: "boolean"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            signup_template_fields:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  field_key:
+                    type: "string"
+                  label_text:
+                    type: "string"
+                  field_type:
+                    type: "string"
+                  placeholder:
+                    type: "string"
+                  is_required:
+                    type: "boolean"
+                  is_enabled:
+                    type: "boolean"
+                  sort_order:
+                    type: "integer"
+                  validation_rules:
+                    type: "object"
+                    properties:
+                      min_length:
+                        type: "integer"
+                      max_length:
+                        type: "integer"
+                  options:
+                    type: "array"
+                    items: {}
+                  default_value:
+                    type: "string"
+    ConsoleActivateOrDeactivateSignupTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "string"
+              format: "uuid"
+            name:
+              type: "string"
+            description:
+              type: "string"
+            template_type:
+              type: "string"
+            is_active:
+              type: "boolean"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            signup_template_fields:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  field_key:
+                    type: "string"
+                  label_text:
+                    type: "string"
+                  field_type:
+                    type: "string"
+                  placeholder:
+                    type: "string"
+                  is_required:
+                    type: "boolean"
+                  is_enabled:
+                    type: "boolean"
+                  sort_order:
+                    type: "integer"
+                  validation_rules:
+                    type: "object"
+                    properties:
+                      min_length:
+                        type: "integer"
+                      max_length:
+                        type: "integer"
+                  options:
+                    type: "array"
+                    items: {}
+                  default_value:
+                    type: "string"
+    ConsoleDeleteSignupTemplateResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "string"
+    ConsoleStoresAssignedToTheManagerResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "string"
+                  assigned:
+                    type: "boolean"
+            total:
+              type: "integer"
+    ConsoleDeleteOutletRequest:
+      type: "object"
+      properties:
+        store_id:
+          type: "string"
+          description: "The outlet's store id as a string."
+      required:
+        - "store_id"
+    ConsoleDeleteOutletResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "string"
+    ConsoleLoginRequest:
+      type: "object"
+      required:
+        - "email"
+        - "password"
+        - "tenant_id"
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          example: "manager@example.com"
+          description: "Email of the account. Phone numbers are not accepted here."
+        password:
+          type: "string"
+          format: "password"
+          example: "{{password}}"
+        tenant_id:
+          type: "string"
+          format: "uuid"
+          example: "{{tenantId}}"
+          description: "Tenant UUID from POST /api/v1/auth/tenant-by-domain."
+        device_info:
+          type: "object"
+          description: "Device of the browser session. The console sends these fields."
+          properties:
+            device_id:
+              type: "string"
+              example: "qa-device-01"
+            device_name:
+              type: "string"
+              example: "Web Browser"
+            device_type:
+              type: "string"
+              example: "web"
+            os_version:
+              type: "string"
+              example: "MacIntel"
+            app_version:
+              type: "string"
+              example: "1.0.0"
+            user_agent:
+              type: "string"
+              example: "Mozilla/5.0"
+    ConsoleLoginResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+          example: true
+        data:
+          type: "object"
+          properties:
+            id_token:
+              type: "string"
+              description: "Send as Authorization: Bearer <id_token>. Valid for 60 minutes."
+            access_token:
+              type: "string"
+            refresh_token:
+              type: "string"
+              description: "Valid for 30 days. Use with POST /api/v1/auth/refresh."
+            expires_in:
+              type: "integer"
+              example: 3600
+            token_type:
+              type: "string"
+              example: "Bearer"
+            user:
+              type: "object"
+              additionalProperties: true
+              description: "Signed-in user; keep user.user_id for the refresh call."
+        meta:
+          type: "object"
+          additionalProperties: true

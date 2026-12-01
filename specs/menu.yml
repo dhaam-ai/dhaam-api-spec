@@ -12,6 +12,10 @@ tags:
     description: Menu creation (test data setup).
   - name: menu-setup-time-slots
     description: Menu schedule read, create and update, including time slots (test data setup).
+  - name: "menu-console-menu"
+    description: "Console: menus, the categories and items in a menu, menu schedules and assignment."
+  - name: "menu-console-orders"
+    description: "Console: order list, details, status updates, quote and create."
 security:
   - bearerAuth: []
 components:
@@ -396,14 +400,814 @@ components:
         is_active:
           type: boolean
           example: true
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleListMenusResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              menu_id:
+                type: "integer"
+              menu_uuid:
+                type: "string"
+                format: "uuid"
+              name:
+                type: "string"
+              description:
+                type: "string"
+              image_url:
+                type: "string"
+              is_active:
+                type: "boolean"
+              start_date:
+                type: "string"
+                format: "date"
+              end_date:
+                type: "string"
+              schedules:
+                type: "object"
+                properties:
+                  "1":
+                    type: "array"
+                    items:
+                      type: "string"
+                  "2":
+                    type: "array"
+                    items:
+                      type: "string"
+              items_count:
+                type: "integer"
+              created_at:
+                type: "string"
+                format: "date-time"
+              updated_at:
+                type: "string"
+                format: "date-time"
+              menu_tag:
+                type: "string"
+              store_name:
+                type: "string"
+              outlet_count:
+                type: "integer"
+        meta:
+          type: "object"
+          properties:
+            page:
+              type: "integer"
+            limit:
+              type: "integer"
+            total:
+              type: "integer"
+            total_pages:
+              type: "integer"
+    ConsoleOutletsOfAStoreResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              outlet_id:
+                type: "integer"
+              outlet_name:
+                type: "string"
+        meta:
+          type: "object"
+          properties:
+            page:
+              type: "integer"
+            limit:
+              type: "integer"
+            total:
+              type: "integer"
+            total_pages:
+              type: "integer"
+    ConsoleListMenuOutletChangesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              outlet_id:
+                type: "integer"
+              outlet_name:
+                type: "string"
+              schedules_override:
+                type: "boolean"
+              items_override:
+                type: "boolean"
+              date_override:
+                type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleTurnAMenuOnOrOffResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleDeleteAMenuResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleDuplicateAMenuResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleMapMenuItemsRequest:
+      type: "object"
+      properties:
+        menu_id:
+          type: "integer"
+          description: "id from `POST /api/v1/catalog/menu/create-menu/{status}`"
+        store_id:
+          type: "integer"
+          description: "Admin/Manager: the menu's store. Merchant and Outlet: the backend uses the store from the token"
+        add_items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              item_id:
+                type: "integer"
+                description: "catalog item id (`POST /api/v1/catalog/item/list` data[].item_id); must be a positive integer"
+              item_name:
+                type: "string"
+                description: "display name, sent as shown"
+              price:
+                type: "number"
+                description: "null = leave the price unchanged; the console sends only the field the user changed"
+              quantity:
+                type: "number"
+                description: "stock; null = leave unchanged; must be >= 0; 0 = out of stock"
+              is_active:
+                type: "boolean"
+                description: "item visible in this menu"
+              display_order:
+                type: "integer"
+                description: "1-based position inside its category"
+              stop_status:
+                type: "integer"
+                description: "console sends 0"
+              category_id:
+                type: "integer"
+                description: "category the item sits under in this menu (`POST /api/v1/catalog/category/list` data[].category_id)"
+            required:
+              - "item_id"
+          description: "items the user did not edit: price and quantity carry the catalog values"
+        update_items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              item_id:
+                type: "integer"
+                description: "catalog item id (`POST /api/v1/catalog/item/list` data[].item_id); must be a positive integer"
+              item_name:
+                type: "string"
+                description: "display name, sent as shown"
+              price:
+                type: "number"
+                description: "null = leave the price unchanged; the console sends only the field the user changed"
+              quantity:
+                type: "number"
+                description: "stock; null = leave unchanged; must be >= 0; 0 = out of stock"
+              is_active:
+                type: "boolean"
+                description: "item visible in this menu"
+              display_order:
+                type: "integer"
+                description: "1-based position inside its category"
+              stop_status:
+                type: "integer"
+                description: "console sends 0"
+              category_id:
+                type: "integer"
+                description: "category the item sits under in this menu (`POST /api/v1/catalog/category/list` data[].category_id)"
+            required:
+              - "item_id"
+          description: "items whose price, stock or status the user edited; only the edited value is sent, the other is null"
+        add_categories:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              category_id:
+                type: "integer"
+                description: "`POST /api/v1/catalog/category/list` data[].category_id"
+              display_order:
+                type: "integer"
+                description: "1-based order"
+              outlet_id:
+                type: "integer"
+                description: "null at the default level"
+            required:
+              - "category_id"
+          description: "every picked category and sub-category"
+      required:
+        - "menu_id"
+        - "store_id"
+    ConsoleMapMenuItemsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "array"
+          items: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleGetOneMenuResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            menu_id:
+              type: "integer"
+            menu_uuid:
+              type: "string"
+              format: "uuid"
+            name:
+              type: "string"
+            description:
+              type: "string"
+            image_url:
+              type: "string"
+            store_id:
+              type: "integer"
+            group_id:
+              type: "integer"
+            is_global:
+              type: "boolean"
+            is_active:
+              type: "boolean"
+            preferences:
+              type: "object"
+              properties:
+                show_menus:
+                  type: "boolean"
+                fade_transition:
+                  type: "boolean"
+                rush_hour_multiplier:
+                  type: "number"
+                transition_buffer_seconds:
+                  type: "integer"
+                show_transition_notification:
+                  type: "boolean"
+                enable_automatic_menu_switching:
+                  type: "boolean"
+            start_date:
+              type: "string"
+              format: "date"
+            end_date:
+              type: "string"
+            status:
+              type: "integer"
+            menu_tag:
+              type: "string"
+            schedules:
+              type: "object"
+              properties:
+                "1":
+                  type: "array"
+                  items:
+                    type: "string"
+                "6":
+                  type: "array"
+                  items:
+                    type: "string"
+            schedule_override:
+              type: "boolean"
+            date_override:
+              type: "boolean"
+            outlet_ids:
+              type: "array"
+              items:
+                type: "integer"
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  menu_id:
+                    type: "integer"
+                  item_id:
+                    type: "integer"
+                  item_name:
+                    type: "string"
+                  category_id:
+                    type: "integer"
+                  price:
+                    type: "integer"
+                  quantity:
+                    type: "integer"
+                  is_active:
+                    type: "boolean"
+                  display_order:
+                    type: "integer"
+            categories:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  category_id:
+                    type: "integer"
+                  category_uuid:
+                    type: "string"
+                    format: "uuid"
+                  category_name:
+                    type: "string"
+                  is_active:
+                    type: "boolean"
+                  sequence:
+                    type: "integer"
+            parent_categories:
+              type: "array"
+              items: {}
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleUpdateAMenuRequest:
+      type: "object"
+      properties:
+        menu_id:
+          type: "integer"
+          description: "numeric id of the same menu"
+        menu_uuid:
+          type: "string"
+          format: "uuid"
+          description: "same as the path"
+        name:
+          type: "string"
+          description: "full payload; same rules as `POST /api/v1/catalog/menu/create-menu/{status}`"
+        description:
+          type: "string"
+          description: "up to 500 characters"
+        image_url:
+          type: "string"
+          description: "URL from `POST /api/v1/catalog/upload-to-s3` or \"\""
+        store_id:
+          type: "integer"
+          description: "full payload only"
+        group_id:
+          type: "integer"
+          description: "full payload only"
+        display_order:
+          type: "integer"
+          description: "full payload only"
+        is_global:
+          type: "boolean"
+          description: "full payload only"
+        is_active:
+          type: "boolean"
+          description: "console always sends true"
+        status:
+          type: "integer"
+          description: "1 = published, 0 = draft (Save as Draft on a draft menu)"
+        outlet_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "only when the outlet list changed; leave out to keep the outlets; [] is refused; at most 500; ignored for Outlet users"
+        preferences:
+          type: "object"
+          description: "menu preferences; null in an outlet-level update when unchanged"
+        start_date:
+          type: "string"
+          format: "date"
+          description: "YYYY-MM-DD; null when unchanged (outlet level)"
+        end_date:
+          type: "string"
+          format: "date"
+          description: "YYYY-MM-DD or null"
+        schedules:
+          type: "array"
+          items:
+            type: "object"
+          description: "only when the schedule changed; same row shape as `POST /api/v1/catalog/menu/schedule/{id}`"
+        add_items:
+          type: "array"
+          items:
+            type: "object"
+          description: "items added to the menu"
+        update_items:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              item_id:
+                type: "integer"
+                description: "catalog item id (`POST /api/v1/catalog/item/list` data[].item_id); must be a positive integer"
+              item_name:
+                type: "string"
+                description: "display name, sent as shown"
+              price:
+                type: "number"
+                description: "null = leave the price unchanged; the console sends only the field the user changed"
+              quantity:
+                type: "number"
+                description: "stock; null = leave unchanged; must be >= 0; 0 = out of stock"
+              is_active:
+                type: "boolean"
+                description: "item visible in this menu"
+              display_order:
+                type: "integer"
+                description: "1-based position inside its category"
+              stop_status:
+                type: "integer"
+                description: "console sends 0"
+              category_id:
+                type: "integer"
+                description: "category the item sits under in this menu (`POST /api/v1/catalog/category/list` data[].category_id)"
+              reset_to_default:
+                type: "boolean"
+                description: "true = put the item back to its catalog price (Reset to default, see `GET /api/v1/menu/default-menu-item`)"
+            required:
+              - "item_id"
+        delete_items:
+          type: "array"
+          items:
+            type: "object"
+          description: "items removed from the menu; item_id must be a positive integer"
+        add_categories:
+          type: "array"
+          items:
+            type: "object"
+          description: "{category_id, display_order, outlet_id}; outlet_id null at the default level, the outlet id at outlet level"
+        delete_categories:
+          type: "array"
+          items:
+            type: "object"
+          description: "{category_id, display_order}"
+      required:
+        - "menu_id"
+        - "menu_uuid"
+    ConsoleUpdateAMenuResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            name:
+              type: "string"
+            description:
+              type: "string"
+            image_url:
+              type: "string"
+            start_date:
+              type: "string"
+              format: "date"
+            end_date:
+              type: "string"
+            schedules:
+              type: "object"
+              properties:
+                "1":
+                  type: "array"
+                  items:
+                    type: "string"
+            outlet_ids:
+              type: "array"
+              items:
+                type: "integer"
+            preferences:
+              type: "object"
+              properties:
+                show_menus:
+                  type: "boolean"
+                fade_transition:
+                  type: "boolean"
+                rush_hour_multiplier:
+                  type: "number"
+                transition_buffer_seconds:
+                  type: "integer"
+                show_transition_notification:
+                  type: "boolean"
+                enable_automatic_menu_switching:
+                  type: "boolean"
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  item_id:
+                    type: "integer"
+                  price:
+                    type: "integer"
+                  quantity:
+                    type: "integer"
+            categories:
+              type: "array"
+              items: {}
+        meta:
+          type: "object"
+          properties:
+            outlets_applied:
+              nullable: true
+    ConsoleCompareOutletScheduleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            schedules:
+              type: "object"
+              properties:
+                default:
+                  type: "object"
+                  properties:
+                    "1":
+                      type: "array"
+                      items:
+                        type: "string"
+                "3001":
+                  type: "object"
+                  properties:
+                    "1":
+                      type: "array"
+                      items:
+                        type: "string"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleResetOutletScheduleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleCompareOutletMenuDatesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            schedule_dates:
+              type: "object"
+              properties:
+                default:
+                  type: "object"
+                  properties:
+                    start_date:
+                      type: "string"
+                      format: "date"
+                    end_date:
+                      type: "string"
+                      format: "date"
+                "3001":
+                  type: "object"
+                  properties:
+                    start_date:
+                      type: "string"
+                      format: "date"
+                    end_date:
+                      type: "string"
+                      format: "date"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleResetOutletMenuDatesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleGetDefaultMenuItemResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            price:
+              type: "integer"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleUpdateMenuCategoriesRequest:
+      type: "object"
+      properties:
+        menu_id:
+          type: "integer"
+          description: "numeric menu id"
+        store_id:
+          type: "integer"
+          description: "menu's store; console sends 0 when unknown"
+        outlet_id:
+          type: "integer"
+          description: "0 = default level, else the selected outlet"
+        category_ids:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              category_id:
+                type: "integer"
+                description: "`POST /api/v1/catalog/category/list` data[].category_id"
+              is_active:
+                type: "boolean"
+                description: "on/off in this menu"
+              is_delete:
+                type: "boolean"
+                description: "true = remove the category from the menu"
+            required:
+              - "category_id"
+              - "is_active"
+              - "is_delete"
+          description: "one row per category"
+      required:
+        - "menu_id"
+        - "category_ids"
+    ConsoleUpdateMenuCategoriesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleReorderCategoriesInAMenuRequest:
+      type: "object"
+      properties:
+        menu_id:
+          type: "integer"
+          description: "numeric menu id"
+        outlet_id:
+          type: "integer"
+          description: "left out at the default level"
+        category_ids:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              category_id:
+                type: "integer"
+                description: "`POST /api/v1/catalog/category/list` data[].category_id"
+              display_order:
+                type: "integer"
+                description: "1-based position"
+            required:
+              - "category_id"
+              - "display_order"
+          description: "the new order"
+      required:
+        - "menu_id"
+        - "category_ids"
+    ConsoleReorderCategoriesInAMenuResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        meta:
+          type: "object"
+          properties: {}
+    ConsoleListMenuItemsWithStockRequest:
+      type: "object"
+      properties:
+        menu_id:
+          type: "integer"
+          description: "positive integer"
+        page:
+          type: "integer"
+          description: "1-based; default 1"
+        limit:
+          type: "integer"
+          description: "console sends 25; default 20; must not be negative"
+        outlet_id:
+          type: "integer"
+          description: "outlet selected in the menu view"
+      required:
+        - "menu_id"
+    ConsoleListMenuItemsWithStockResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  item_id:
+                    type: "integer"
+                  item_uuid:
+                    type: "string"
+                    format: "uuid"
+                  item_name:
+                    type: "string"
+                  price:
+                    type: "integer"
+                  is_active:
+                    type: "integer"
+                  quantity:
+                    type: "integer"
+                  inventory_enable:
+                    type: "boolean"
+                  entity_type_name:
+                    type: "string"
+                  is_item_linkable:
+                    type: "integer"
+                  price_override:
+                    type: "boolean"
+                  is_map:
+                    type: "boolean"
+                  menu_id:
+                    type: "integer"
+        meta:
+          type: "object"
+          properties:
+            page:
+              type: "integer"
+            limit:
+              type: "integer"
+            total:
+              type: "integer"
+            total_pages:
+              type: "integer"
 paths:
   /api/v1/catalog/menu/create-menu/{status}:
     post:
-      tags: [menu-setup-menu]
+      tags: [menu-setup-menu, menu-console-menu]
       operationId: menu_createMenu
       summary: Create a menu
       description: >-
         Creates a menu with the given status (0 or 1). Returns 201 with the created menu identifier in data. Create the menu before setting its schedule.
+
+        Console use (staging):
+
+        - Create Menu form: Publish (status 1) or Save as Draft (status 0). Step 1 of 3 (Menu > Create menu).
+
+        - The console calls it as POST /api/v1/menu/create-menu/{status}; both prefixes reach the same route.
+
+        - Body fields the console sends: name (string, required); description (string); image_url (string); store_id (integer, required); group_id (integer); display_order (integer); is_global (boolean); outlet_ids (integer[], required); is_active (boolean); preferences (object); start_date (date, required); end_date (date); status (integer).
+
+        - Response fields the console reads: data.
+
+        - Side effect: creates a menu. A published menu with a schedule shows on the customer shop site from start_date. Delete it with `DELETE /api/v1/menu/{menu_uuid}` after the test.
+
+        - data is the new numeric menu id as a string; use it for `POST /api/v1/catalog/menu/schedule/{id}` and `POST /api/v1/menu/mapping-items`. The menu_uuid comes from `GET /api/v1/menu/menus`.
+
+        - The console then calls `POST /api/v1/catalog/menu/schedule/{id}` (schedule) and, if items or categories were picked, `POST /api/v1/menu/mapping-items`.
+
+        - Needs menu.create (and menu.publish for status 1) in the console. Send a name of 51 characters or only digits; the UI blocks both, see what the backend does.
+
+        - Console source: dh-menu-react staging (f217572).
       parameters:
         - $ref: '#/components/parameters/MenuStatusPath'
       requestBody:
@@ -556,11 +1360,29 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     post:
-      tags: [menu-setup-time-slots]
+      tags: [menu-setup-time-slots, menu-console-menu]
       operationId: menu_createMenuSchedule
       summary: Create the day and time-slot schedule of a menu
       description: >-
         Creates schedule rows for the menu in the path. The path id is the numeric menu_id; a non-numeric value returns 400. Each item in schedules is checked: schedule_type_id, event_type_id, day_of_week and event_name are required and non-zero, time_slots is required, and slots must be valid and must not overlap on the same day. The menu must belong to store_id (replaced by the caller's own store for merchant and outlet roles). If outlet_id is set, the outlet must be assigned to the menu. Missing start_date defaults to the menu's current date in its store's time zone. Replies 201 with the menu's active schedule rows (all of them, including rows that were already there), not only the rows just written. A menu_id in the body is ignored; the path value is used.
+
+        Console use (staging):
+
+        - Create Menu: step 2, right after `POST /api/v1/catalog/menu/create-menu/{status}` succeeds (days and time slots from Set Availability / Select Days) (Menu > Create menu).
+
+        - The console calls it as POST /api/v1/menu/schedule/{menu_id}; both prefixes reach the same route.
+
+        - Body fields the console sends: set_availablity (boolean); start_date (date); end_date (date); schedules (object[], required); schedules[].menu_id (integer, required); schedules[].store_id (integer, required); schedules[].schedule_type_id (integer, required); schedules[].event_type_id (integer, required); schedules[].day_of_week (integer, required); schedules[].is_weekend_only (boolean); schedules[].is_weekday_only (boolean); schedules[].time_slots (string[], required); schedules[].event_name (string, required).
+
+        - Response fields the console reads: success.
+
+        - Needs a menu id from `POST /api/v1/catalog/menu/create-menu/{status}`.
+
+        - Side effect: decides when the menu shows on the customer shop site.
+
+        - Send overlapping slots or an end before the start; the UI blocks both, see what the backend does.
+
+        - Console source: dh-menu-react staging (f217572).
       parameters:
         - $ref: '#/components/parameters/MenuIdPath'
       requestBody:
@@ -641,3 +1463,1349 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/menu/menus:
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleListMenus"
+      summary: "List menus"
+      description: |-
+        Menu Manager list: first load, tab change (All/Live/Scheduled/Draft/Expired), store change, outlet filter, search box, calendar month change, grid infinite scroll, and refresh after create/update/delete/duplicate (Menu > Menu list).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Paging is in headers, not the query: Page-Number and Offset (page size).
+        - menu_tag is Live, Scheduled, Draft or Expired; schedules is an object keyed by day of week ("1" = Monday) with "HH:MM-HH:MM" slots.
+        - Admin and Manager: the console makes no list call until a store is picked in `POST /api/v1/users/store/list`.
+        - Outlet users: send no store_id; the list is limited to their own outlet.
+
+        Errors seen in the code:
+        - 400: a query param other than store_id, status, outlet_id, is_active, filter, month
+        - 400: store_id missing (any role except Outlet)
+        - 400: month not YYYY-MM
+        - 400: is_active not true/false
+        - 404: store_id is not an active store of your tenant
+
+        Response fields the console reads: `data[].menu_id`, `data[].menu_uuid`, `data[].name`, `data[].description`, `data[].image_url`, `data[].is_active`, `data[].start_date`, `data[].end_date`, `data[].schedules`, `data[].items_count`, `data[].created_at`, `data[].updated_at`, `data[].menu_tag`, `data[].store_name`, `data[].outlet_count`, `meta.total`, `meta.page`, `meta.limit`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "query"
+          required: true
+          description: "store id (`POST /api/v1/users/store/list` data[].user_id). Required for every role except Outlet; Merchant: own store. Not sent for Outlet users."
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "status"
+          in: "query"
+          required: false
+          description: "tab: 1 Live, 2 Scheduled, 3 Draft, 4 Expired; not sent for All"
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "is_active"
+          in: "query"
+          required: false
+          description: "console sends true together with any status; not sent for All"
+          schema:
+            type: "boolean"
+            example: "true"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "comma-separated outlet ids from `GET /api/v1/menu/location-list`, e.g. 3001,3002"
+          schema:
+            type: "string"
+            example: "3001,3002"
+        - name: "filter"
+          in: "query"
+          required: false
+          description: "menu name search; applied only when longer than 2 characters"
+          schema:
+            type: "string"
+            example: "lunch"
+        - name: "month"
+          in: "query"
+          required: false
+          description: "YYYY-MM; calendar view only"
+          schema:
+            type: "string"
+            example: "2026-12"
+        - name: "Page-Number"
+          in: "header"
+          required: false
+          description: "1-based page; default 1 when absent"
+          schema:
+            type: "string"
+            example: "1"
+        - name: "Offset"
+          in: "header"
+          required: false
+          description: "rows per page (a page size, not a row offset); the console sends 20; default 20 when absent"
+          schema:
+            type: "string"
+            example: "20"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListMenusResponse"
+              example:
+                success: true
+                data:
+                  - menu_id: 501
+                    menu_uuid: "00000000-0000-4000-8000-000000000901"
+                    name: "QA Lunch Menu"
+                    description: "Weekday lunch"
+                    image_url: ""
+                    is_active: true
+                    start_date: "2026-12-05"
+                    end_date: ""
+                    schedules:
+                      "1":
+                        - "11:00-15:00"
+                      "2":
+                        - "11:00-15:00"
+                    items_count: 12
+                    created_at: "2026-12-01T10:30:00Z"
+                    updated_at: "2026-12-01T10:30:00Z"
+                    menu_tag: "Live"
+                    store_name: "QA Test Store"
+                    outlet_count: 2
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  total_pages: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/location-list:
+    get:
+      tags:
+        - "menu-console-menu"
+        - "menu-console-orders"
+      operationId: "menu_consoleOutletsOfAStore"
+      summary: "Outlets of a store"
+      description: |-
+        Outlet filter on the list page, Select Outlet in the Create Menu form, outlet auto-select for Outlet users, and outlet names on edit/view load (Menu > Menu list).
+        Outlet dropdown on the Orders page: always shown for a merchant, shown for Admin and Manager after a store is picked. The search box filters the loaded list in the browser (Orders > Filters and lookups).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Only active, non-deleted outlets with a name are listed, ordered by outlet_id.
+        - outlet_id values feed `GET /api/v1/menu/menus` outlet_id, `POST /api/v1/catalog/menu/create-menu/{status}` outlet_ids and the outlet-scoped calls in the menu view.
+        - Only active, non-deleted outlets with a name are listed. The selected outlet_id goes to `POST /api/v1/orders/list` filters.outlet_ids.
+
+        Errors seen in the code:
+        - 400: store_id missing
+        - 400: store_id not an integer
+        - 400: store_id missing (or not an integer: 'store_id must be a valid integer')
+
+        Response fields the console reads: `data[].outlet_id`, `data[].outlet_name`, `meta.total`.
+
+        Console source: dh-menu-react staging (f217572); dh-order-react staging (6a8a077).
+      x-source-commit: "dh-menu-react staging (f217572); dh-order-react staging (6a8a077)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "query"
+          required: true
+          description: "store id (`POST /api/v1/users/store/list` data[].user_id, or the Merchant's own store)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "page"
+          in: "query"
+          required: false
+          description: "1-based; default 1. The console does not send it."
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "rows per page; default 20. The console does not send it."
+          schema:
+            type: "integer"
+            example: "20"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleOutletsOfAStoreResponse"
+              example:
+                success: true
+                data:
+                  - outlet_id: 3001
+                    outlet_name: "QA Outlet North"
+                  - outlet_id: 3002
+                    outlet_name: "QA Outlet South"
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 2
+                  total_pages: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/menu-outlet-changes:
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleListMenuOutletChanges"
+      summary: "Outlets assigned to a menu and what they override"
+      description: |-
+        Outlet-count link on a menu card, the outlet dropdown in the menu view, the outlet multiselect in Confirm Menu Changes, and refresh after a reset or update (Menu > Menu list).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Outlet users see only their own outlet in the console dropdown.
+
+        Errors seen in the code:
+        - 400: menu_id missing
+        - 404: menu unknown or not in your tenant
+
+        Response fields the console reads: `data[].outlet_id`, `data[].outlet_name`, `data[].schedules_override`, `data[].items_override`, `data[].date_override`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id (`GET /api/v1/menu/menus` data[].menu_id)"
+          schema:
+            type: "integer"
+            example: "501"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListMenuOutletChangesResponse"
+              example:
+                success: true
+                data:
+                  - outlet_id: 3001
+                    outlet_name: "QA Outlet North"
+                    schedules_override: true
+                    items_override: false
+                    date_override: false
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/menu-toggle/{menu_uuid}:
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleTurnAMenuOnOrOff"
+      summary: "Turn a menu on or off"
+      description: |-
+        Active toggle on a menu card or table row (Menu > Menu list).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: an inactive menu stops showing on the customer shop site; turn it back on after the test.
+        - The console disables the toggle for Expired menus and without the menu.status.edit permission.
+        - The UI changes the switch first and reverts it if the call fails.
+
+        Errors seen in the code:
+        - 400: is_active missing
+        - 400: is_active not true/false
+        - 404: menu unknown, deleted
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_uuid"
+          in: "path"
+          required: true
+          description: "`GET /api/v1/menu/menus` data[].menu_uuid"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - name: "is_active"
+          in: "query"
+          required: true
+          description: "true or false (lower case)"
+          schema:
+            type: "boolean"
+            example: "false"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleTurnAMenuOnOrOffResponse"
+              example:
+                success: true
+                data: {}
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/menu/{menu_uuid}:
+    delete:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleDeleteAMenu"
+      summary: "Delete a menu"
+      description: |-
+        Delete icon on a menu card or table row, then confirm (Menu > Menu list).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Destructive: the menu is removed from the console and the customer shop site. Use a menu made for the test (`POST /api/v1/catalog/menu/create-menu/{status}` or `POST /api/v1/menu/duplicate-menu/{menu_uuid}`).
+        - Needs the menu.delete permission in the console.
+        - The list (`GET /api/v1/menu/menus`) is reloaded after a delete.
+
+        Errors seen in the code:
+        - 404: menu unknown, already deleted
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_uuid"
+          in: "path"
+          required: true
+          description: "`GET /api/v1/menu/menus` data[].menu_uuid"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteAMenuResponse"
+              example:
+                success: true
+                data: {}
+                meta: {}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleGetOneMenu"
+      summary: "Get one menu (default or outlet level)"
+      description: |-
+        Opening a menu (card click, Edit, or the deep link /menu?menu_uuid=...); reloaded with outlet_id when an outlet is picked in the menu view (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - With outlet_id, schedules, dates, prices and stock are that outlet's (falling back to the default); schedule_override and date_override say whether the outlet has its own.
+
+        Errors seen in the code:
+        - 400: outlet_id not a non-negative integer
+        - 404: menu not found
+
+        Response fields the console reads: `data.menu_id`, `data.menu_uuid`, `data.name`, `data.description`, `data.image_url`, `data.store_id`, `data.group_id`, `data.is_global`, `data.is_active`, `data.preferences`, `data.start_date`, `data.end_date`, `data.status`, `data.menu_tag`, `data.schedules`, `data.schedule_override`, `data.date_override`, `data.outlet_ids`, `data.items`, `data.categories`, `data.parent_categories`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_uuid"
+          in: "path"
+          required: true
+          description: "`GET /api/v1/menu/menus` data[].menu_uuid"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "outlet level (`GET /api/v1/menu/menu-outlet-changes` or `GET /api/v1/users/outlets/{id}`); Outlet users always send their own"
+          schema:
+            type: "integer"
+            example: "3001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetOneMenuResponse"
+              example:
+                success: true
+                data:
+                  menu_id: 501
+                  menu_uuid: "00000000-0000-4000-8000-000000000901"
+                  name: "QA Lunch Menu"
+                  description: "Weekday lunch"
+                  image_url: ""
+                  store_id: 2001
+                  group_id: 0
+                  is_global: false
+                  is_active: true
+                  preferences:
+                    show_menus: true
+                    fade_transition: false
+                    rush_hour_multiplier: 1.5
+                    transition_buffer_seconds: 30
+                    show_transition_notification: true
+                    enable_automatic_menu_switching: false
+                  start_date: "2026-12-05"
+                  end_date: ""
+                  status: 1
+                  menu_tag: "Live"
+                  schedules:
+                    "1":
+                      - "11:00-15:00"
+                    "6":
+                      - "00:00-23:59"
+                  schedule_override: false
+                  date_override: false
+                  outlet_ids:
+                    - 3001
+                    - 3002
+                  items:
+                    - menu_id: 501
+                      item_id: 34001
+                      item_name: "Paneer Wrap"
+                      category_id: 45
+                      price: 120
+                      quantity: 50
+                      is_active: true
+                      display_order: 1
+                  categories:
+                    - category_id: 45
+                      category_uuid: "00000000-0000-4000-8000-000000000903"
+                      category_name: "Wraps"
+                      is_active: true
+                      sequence: 1
+                  parent_categories: []
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleUpdateAMenu"
+      summary: "Update a menu (default level or outlet level)"
+      description: |-
+        Menu view/edit: Save, Update Menu, Save as Draft or Publish (draft). Without an outlet scope the console sends the full menu; with outlets picked in Confirm Menu Changes (or an outlet selected in the view) it sends only the changes and adds ?outlet_id= (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: changes what customers see on the customer shop site (prices, stock, items, schedule, dates). status 1 on a draft publishes it.
+        - Needs a menu from `POST /api/v1/catalog/menu/create-menu/{status}` or `GET /api/v1/menu/menus`; item ids from `POST /api/v1/catalog/item/list`; outlet ids from `GET /api/v1/menu/menu-outlet-changes`.
+        - price or quantity null means unchanged; quantity 0 means out of stock.
+        - meta.outlets_applied lists the outlets the edit was written to (empty or null at the default level).
+
+        Errors seen in the code:
+        - 400: outlet_ids is []
+        - 400: more than 50 outlets in ?outlet_id=
+        - 400: an item row with item_id 0 or missing
+        - 400: an outlet in ?outlet_id= is not assigned to the menu
+
+        Response fields the console reads: `data.name`, `data.description`, `data.image_url`, `data.start_date`, `data.end_date`, `data.schedules`, `data.outlet_ids`, `data.preferences`, `data.items`, `data.categories`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_uuid"
+          in: "path"
+          required: true
+          description: "`GET /api/v1/menu/menus` data[].menu_uuid"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "comma-separated outlet ids (at most 50) for an outlet-level update; leave out for the default level"
+          schema:
+            type: "string"
+            example: "3001,3002"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateAMenuRequest"
+            examples:
+              view_and_edit_menu:
+                summary: "Menu view/edit: Save, Update Menu, Save as Draft or Publish (draft). Without an outlet scope the console sends the full menu; with outlets picked in Confirm Menu Changes (or an outlet selected in the view) it sends only the changes and adds ?outlet_id=."
+                value:
+                  menu_id: 501
+                  menu_uuid: "00000000-0000-4000-8000-000000000901"
+                  name: "QA Lunch Menu v2"
+                  description: "Weekday lunch"
+                  image_url: ""
+                  store_id: 2001
+                  group_id: 0
+                  display_order: 1
+                  is_global: false
+                  is_active: true
+                  status: 1
+                  preferences:
+                    show_menus: true
+                    fade_transition: false
+                    rush_hour_multiplier: 1.5
+                    transition_buffer_seconds: 30
+                    show_transition_notification: true
+                    enable_automatic_menu_switching: false
+                  start_date: "2026-12-05"
+                  end_date: null
+                  add_items: []
+                  update_items:
+                    - item_id: 34001
+                      item_name: "Paneer Wrap"
+                      price: 130
+                      quantity: null
+                      is_active: true
+                      display_order: 1
+                      stop_status: 0
+                      category_id: 45
+                  delete_items: []
+                  add_categories: []
+                  delete_categories: []
+              default_level_new_price_for_one_item:
+                summary: "Default level: new price for one item"
+                value:
+                  menu_id: 501
+                  menu_uuid: "00000000-0000-4000-8000-000000000901"
+                  name: "QA Lunch Menu v2"
+                  description: "Weekday lunch"
+                  image_url: ""
+                  store_id: 2001
+                  group_id: 0
+                  display_order: 1
+                  is_global: false
+                  is_active: true
+                  status: 1
+                  preferences:
+                    show_menus: true
+                    fade_transition: false
+                    rush_hour_multiplier: 1.5
+                    transition_buffer_seconds: 30
+                    show_transition_notification: true
+                    enable_automatic_menu_switching: false
+                  start_date: "2026-12-05"
+                  end_date: null
+                  add_items: []
+                  update_items:
+                    - item_id: 34001
+                      item_name: "Paneer Wrap"
+                      price: 130
+                      quantity: null
+                      is_active: true
+                      display_order: 1
+                      stop_status: 0
+                      category_id: 45
+                  delete_items: []
+                  add_categories: []
+                  delete_categories: []
+              outlet_level_outlet_id_3001_3002_mark_on:
+                summary: "Outlet level (?outlet_id=3001,3002): mark one item out of stock"
+                value:
+                  menu_id: 501
+                  menu_uuid: "00000000-0000-4000-8000-000000000901"
+                  status: 1
+                  is_active: true
+                  preferences: null
+                  start_date: null
+                  end_date: null
+                  add_items: []
+                  update_items:
+                    - item_id: 34001
+                      item_name: "Paneer Wrap"
+                      price: null
+                      quantity: 0
+                      is_active: true
+                      display_order: 1
+                      stop_status: 0
+                      category_id: 45
+                  delete_items: []
+                  add_categories:
+                    - category_id: 45
+                      display_order: 1
+                      outlet_id: 3001
+                  delete_categories: []
+              default_level_change_outlets_and_monday_:
+                summary: "Default level: change outlets and Monday schedule"
+                value:
+                  menu_id: 501
+                  menu_uuid: "00000000-0000-4000-8000-000000000901"
+                  name: "QA Lunch Menu v2"
+                  description: "Weekday lunch"
+                  image_url: ""
+                  store_id: 2001
+                  group_id: 0
+                  display_order: 1
+                  is_global: false
+                  is_active: true
+                  status: 1
+                  preferences:
+                    show_menus: true
+                    fade_transition: false
+                    rush_hour_multiplier: 1.5
+                    transition_buffer_seconds: 30
+                    show_transition_notification: true
+                    enable_automatic_menu_switching: false
+                  start_date: "2026-12-05"
+                  end_date: null
+                  add_items: []
+                  update_items: []
+                  delete_items: []
+                  add_categories: []
+                  delete_categories: []
+                  schedules:
+                    - menu_id: 501
+                      store_id: 2001
+                      schedule_type_id: 1
+                      event_type_id: 1
+                      day_of_week: 1
+                      is_weekend_only: false
+                      is_weekday_only: true
+                      time_slots:
+                        - "12:00-15:00"
+                      event_name: "Specific Time"
+                  outlet_ids:
+                    - 3001
+                    - 3002
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateAMenuResponse"
+              example:
+                success: true
+                data:
+                  name: "QA Lunch Menu v2"
+                  description: "Weekday lunch"
+                  image_url: ""
+                  start_date: "2026-12-05"
+                  end_date: ""
+                  schedules:
+                    "1":
+                      - "11:00-15:00"
+                  outlet_ids:
+                    - 3001
+                    - 3002
+                  preferences:
+                    show_menus: true
+                    fade_transition: false
+                    rush_hour_multiplier: 1.5
+                    transition_buffer_seconds: 30
+                    show_transition_notification: true
+                    enable_automatic_menu_switching: false
+                  items:
+                    - item_id: 34001
+                      price: 130
+                      quantity: 50
+                  categories: []
+                meta:
+                  outlets_applied: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/menu/duplicate-menu/{menu_uuid}:
+    post:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleDuplicateAMenu"
+      summary: "Duplicate a menu"
+      description: |-
+        Clone icon on a menu card, table row, calendar popover or calendar preview (Menu > Menu list).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: creates a new menu (a copy). Find it in `GET /api/v1/menu/menus` and delete it with `DELETE /api/v1/menu/{menu_uuid}` after the test.
+        - Needs the menu.clone permission in the console.
+
+        Errors seen in the code:
+        - 404: menu unknown, deleted
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_uuid"
+          in: "path"
+          required: true
+          description: "menu to copy (`GET /api/v1/menu/menus` data[].menu_uuid)"
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "00000000-0000-4000-8000-000000000901"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDuplicateAMenuResponse"
+              example:
+                success: true
+                data: {}
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/menu/mapping-items:
+    post:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleMapMenuItems"
+      summary: "Add items and categories to a new menu"
+      description: |-
+        Create Menu: step 3, only when categories or items were picked in Add Items (Menu > Create menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Needs a menu id from `POST /api/v1/catalog/menu/create-menu/{status}`; item and category ids from `POST /api/v1/catalog/category/list` and `POST /api/v1/catalog/item/list`.
+        - Side effect: the items show on the customer shop site once the menu is live.
+        - Variants, deal products, modifiers and (on staging) upsell products of a picked item are sent as their own rows.
+        - Send quantity -1; expect 400.
+
+        Errors seen in the code:
+        - 400: Admin/Manager without store_id
+        - 400: menu_id missing
+        - 403: store not in your tenant
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleMapMenuItemsRequest"
+            example:
+              menu_id: 501
+              store_id: 2001
+              add_items:
+                - item_id: 34001
+                  item_name: "Paneer Wrap"
+                  price: 120
+                  quantity: 50
+                  is_active: true
+                  display_order: 1
+                  stop_status: 0
+                  category_id: 45
+              update_items:
+                - item_id: 34002
+                  item_name: "Masala Fries"
+                  price: 99
+                  quantity: null
+                  is_active: true
+                  display_order: 2
+                  stop_status: 0
+                  category_id: 45
+              add_categories:
+                - category_id: 45
+                  display_order: 1
+                  outlet_id: null
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleMapMenuItemsResponse"
+              example:
+                success: true
+                data: []
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/compare-schedules:
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleCompareOutletSchedule"
+      summary: "Compare an outlet's schedule with the default"
+      description: |-
+        Menu view with an outlet selected: schedule Reset opens the compare dialog (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Keys inside each schedule are days of week ("1" = Monday).
+
+        Errors seen in the code:
+        - 400: menu_id or outlet_id missing
+        - 400: menu_id not a positive integer
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `data.schedules.default`, `data.schedules.<outlet_id>`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "outlet_id"
+          in: "query"
+          required: true
+          description: "outlet id (`GET /api/v1/menu/menu-outlet-changes`)"
+          schema:
+            type: "integer"
+            example: "3001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCompareOutletScheduleResponse"
+              example:
+                success: true
+                data:
+                  schedules:
+                    default:
+                      "1":
+                        - "11:00-15:00"
+                    "3001":
+                      "1":
+                        - "12:00-15:00"
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/reset-outlet-schedule-changes:
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleResetOutletSchedule"
+      summary: "Reset an outlet's schedule to the default"
+      description: |-
+        Compare-schedule dialog: Accept (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Destructive: removes the outlet's own schedule; the outlet then follows the default schedule on the customer shop site.
+        - Run `GET /api/v1/menu/compare-schedules` first to see the difference; the console reloads `GET /api/v1/menu/menu-outlet-changes` afterwards.
+
+        Errors seen in the code:
+        - 400: menu_id missing
+        - 400: outlet_id missing
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "outlet_id"
+          in: "query"
+          required: true
+          description: "outlet id (`GET /api/v1/menu/menu-outlet-changes`)"
+          schema:
+            type: "integer"
+            example: "3001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleResetOutletScheduleResponse"
+              example:
+                success: true
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/compare-menu-start-end-date:
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleCompareOutletMenuDates"
+      summary: "Compare an outlet's start/end dates with the default"
+      description: |-
+        Menu view with an outlet selected: availability date Reset (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+
+        Errors seen in the code:
+        - 400: menu_id or outlet_id missing
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `data.schedule_dates.default.start_date`, `data.schedule_dates.default.end_date`, `data.schedule_dates.<outlet_id>.start_date`, `data.schedule_dates.<outlet_id>.end_date`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "outlet_id"
+          in: "query"
+          required: true
+          description: "outlet id (`GET /api/v1/menu/menu-outlet-changes`)"
+          schema:
+            type: "integer"
+            example: "3001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCompareOutletMenuDatesResponse"
+              example:
+                success: true
+                data:
+                  schedule_dates:
+                    default:
+                      start_date: "2026-12-05"
+                      end_date: "2027-03-31"
+                    "3001":
+                      start_date: "2026-12-10"
+                      end_date: "2027-01-31"
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/reset-menu-outlet-date:
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleResetOutletMenuDates"
+      summary: "Reset an outlet's start/end dates to the default"
+      description: |-
+        Reset-date dialog: Accept (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Destructive: removes the outlet's own dates; the outlet then follows the menu's default dates on the customer shop site.
+        - Run `GET /api/v1/menu/compare-menu-start-end-date` first to see the difference.
+
+        Errors seen in the code:
+        - 400: menu_id missing
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "outlet_id"
+          in: "query"
+          required: true
+          description: "outlet id (`GET /api/v1/menu/menu-outlet-changes`)"
+          schema:
+            type: "integer"
+            example: "3001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleResetOutletMenuDatesResponse"
+              example:
+                success: true
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/default-menu-item:
+    get:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleGetDefaultMenuItem"
+      summary: "Default price of an item in a menu"
+      description: |-
+        Menu view: item Reset to default (shows the default price before the user confirms) (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only). The reset itself is saved with `PUT /api/v1/menu/{menu_uuid}` (update_items[].reset_to_default true).
+
+        Errors seen in the code:
+        - 400: menu_id or item_id missing
+        - 404: item not on the menu
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `data.price`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "menu_id"
+          in: "query"
+          required: true
+          description: "numeric menu id"
+          schema:
+            type: "integer"
+            example: "501"
+        - name: "item_id"
+          in: "query"
+          required: true
+          description: "`POST /api/v1/catalog/item/list` data[].item_id"
+          schema:
+            type: "integer"
+            example: "34001"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleGetDefaultMenuItemResponse"
+              example:
+                success: true
+                data:
+                  price: 120
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/update-menu-category:
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleUpdateMenuCategories"
+      summary: "Enable, disable or remove categories in a menu"
+      description: |-
+        Menu view, category manager: category on/off toggle and bulk delete (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: hides or shows the category in this menu on the customer shop site.
+        - is_delete true is destructive: the category leaves the menu (add it back with `PUT /api/v1/menu/{menu_uuid}` add_categories).
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateMenuCategoriesRequest"
+            examples:
+              view_and_edit_menu:
+                summary: "Menu view, category manager: category on/off toggle and bulk delete."
+                value:
+                  menu_id: 501
+                  store_id: 2001
+                  outlet_id: 0
+                  category_ids:
+                    - category_id: 45
+                      is_active: false
+                      is_delete: false
+              remove_a_category_at_one_outlet:
+                summary: "Remove a category at one outlet"
+                value:
+                  menu_id: 501
+                  store_id: 2001
+                  outlet_id: 3001
+                  category_ids:
+                    - category_id: 45
+                      is_active: false
+                      is_delete: true
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateMenuCategoriesResponse"
+              example:
+                success: true
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/reorder-menu-category:
+    put:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleReorderCategoriesInAMenu"
+      summary: "Reorder categories in a menu"
+      description: |-
+        Menu view, category manager: drag to reorder, then save (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: changes the category order customers see on the customer shop site.
+
+        Errors seen in the code:
+        - 404: menu not in your tenant
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleReorderCategoriesInAMenuRequest"
+            examples:
+              view_and_edit_menu:
+                summary: "Menu view, category manager: drag to reorder, then save."
+                value:
+                  menu_id: 501
+                  outlet_id: 3001
+                  category_ids:
+                    - category_id: 88
+                      display_order: 1
+                    - category_id: 45
+                      display_order: 2
+              default_level:
+                summary: "Default level"
+                value:
+                  menu_id: 501
+                  category_ids:
+                    - category_id: 45
+                      display_order: 1
+                    - category_id: 88
+                      display_order: 2
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleReorderCategoriesInAMenuResponse"
+              example:
+                success: true
+                meta: {}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/menu/menu-items-list:
+    post:
+      tags:
+        - "menu-console-menu"
+      operationId: "menu_consoleListMenuItemsWithStock"
+      summary: "All items of a menu with stock (paged)"
+      description: |-
+        Menu view: multi-select (bulk stock edit) panel, paged on scroll (Menu > View and edit menu).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only). Stock changes made in this panel are saved with `PUT /api/v1/menu/{menu_uuid}`.
+
+        Errors seen in the code:
+        - 400: menu_id missing or not positive
+        - 400: limit negative
+
+        Response fields the console reads: `data.items[].item_id`, `data.items[].item_uuid`, `data.items[].item_name`, `data.items[].price`, `data.items[].is_active`, `data.items[].quantity`, `data.items[].inventory_enable`, `data.items[].entity_type_name`, `data.items[].is_item_linkable`, `data.items[].price_override`, `data.items[].is_map`, `data.items[].menu_id`, `meta.total`.
+
+        Console source: dh-menu-react staging (f217572).
+      x-source-commit: "dh-menu-react staging (f217572)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleListMenuItemsWithStockRequest"
+            examples:
+              view_and_edit_menu:
+                summary: "Menu view: multi-select (bulk stock edit) panel, paged on scroll."
+                value:
+                  menu_id: 501
+                  page: 1
+                  limit: 25
+                  outlet_id: 3001
+              default_level_page_2:
+                summary: "Default level, page 2"
+                value:
+                  menu_id: 501
+                  page: 2
+                  limit: 25
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListMenuItemsWithStockResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - item_id: 34001
+                      item_uuid: "00000000-0000-4000-8000-000000000905"
+                      item_name: "Paneer Wrap"
+                      price: 120
+                      is_active: 1
+                      quantity: 50
+                      inventory_enable: true
+                      entity_type_name: "Product"
+                      is_item_linkable: 0
+                      price_override: false
+                      is_map: true
+                      menu_id: 501
+                meta:
+                  page: 1
+                  limit: 25
+                  total: 1
+                  total_pages: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"

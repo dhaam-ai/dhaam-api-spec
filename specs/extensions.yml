@@ -1,0 +1,2459 @@
+openapi: "3.0.1"
+info:
+  title: "Dhaam Extensions Service API (console tax and wallet)"
+  version: "1.0.0"
+  description: "Console calls of the extensions service, served under /api/v1/extensions. Every path is the full public path. Send `Authorization: Bearer {{token}}` (an id_token from a console login). The tenant, user and role come from the token. Errors use the standard envelope {success: false, error: {type, message, details}, meta}. Accept-Language selects the language of error messages (default en). The customer-app payment calls of this service are in order.yml."
+servers:
+  - url: "{{baseUrl}}"
+tags:
+  - name: "extensions-console-settings"
+    description: "Console: general settings and tax rules."
+  - name: "extensions-console-catalogue"
+    description: "Console: categories, products, variants, modifiers, upsells, bundles, images, import and export."
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/extensions/tax/marketplace/filters:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleTaxFilterAndSortOptions"
+      summary: "Tax filter and sort options"
+      description: |-
+        Tax tab load: options for the Status, Type and Applies on filters and the sort menu (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - The values are what `GET /api/v1/extensions/tax/stats` to `GET /api/v1/extensions/tax/store` take in status, tax_type, applies_on and sort_by.
+
+        Response fields the console reads: `data.filters.status[].label`, `data.filters.status[].value`, `data.filters.type[].label`, `data.filters.type[].value`, `data.filters.applies_on[].label`, `data.filters.applies_on[].value`, `data.sort_options[].label`, `data.sort_options[].value`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleTaxFilterAndSortOptionsResponse"
+              example:
+                success: true
+                data:
+                  filters:
+                    status:
+                      - label: "Active"
+                        value: 1
+                      - label: "Inactive"
+                        value: 0
+                    type:
+                      - label: "Percentage"
+                        value: 1
+                      - label: "Fixed"
+                        value: 2
+                    applies_on:
+                      - label: "Products"
+                        value: 1
+                      - label: "Subtotal"
+                        value: 2
+                  sort_options:
+                    - label: "Newest first"
+                      value: "created_at_desc"
+                    - label: "Name A-Z"
+                      value: "tax_name_asc"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/extensions/tax/stats:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleTaxSummaryCards"
+      summary: "Tax summary cards"
+      description: |-
+        Tax tab: Total / Active / Inactive cards for the Marketplace level and the Store level, refreshed with the table filters (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Changed on staging: the cards now follow level, store_id and the table filters (search, country, status, tax_type, applies_on, outlet_id).
+
+        Response fields the console reads: `data.total`, `data.active`, `data.inactive`, `data.marketplace_tax_count`, `data.store_tax_count`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "level"
+          in: "query"
+          required: false
+          description: "\"marketplace\" or \"store\"."
+          schema:
+            type: "string"
+            example: "marketplace"
+        - name: "store_id"
+          in: "query"
+          required: false
+          description: "Store level: the chosen store (several for a Manager; repeat the parameter)."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "2001"
+        - name: "search"
+          in: "query"
+          required: false
+          description: "Tax name search."
+          schema:
+            type: "string"
+            example: "VAT"
+        - name: "country"
+          in: "query"
+          required: false
+          description: "Selected country (`GET /api/v1/auth/tenant/countries/active`)."
+          schema:
+            type: "string"
+            example: "IN"
+        - name: "status"
+          in: "query"
+          required: false
+          description: "Repeat the parameter for several values (status=1&status=0)."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "tax_type"
+          in: "query"
+          required: false
+          description: "1 Percentage, 2 Fixed; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "applies_on"
+          in: "query"
+          required: false
+          description: "1-6; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "2"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "Sent only for Outlet logins: the outlet's numeric id from `GET /api/v1/users/outlets/{id}`."
+          schema:
+            type: "integer"
+            example: "2101"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleTaxSummaryCardsResponse"
+              example:
+                success: true
+                data:
+                  total: 4
+                  active: 3
+                  inactive: 1
+                  marketplace_tax_count: 4
+                  store_tax_count: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/extensions/tax/marketplace:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleListMarketplaceTaxRules"
+      summary: "List marketplace tax rules"
+      description: |-
+        Tax tab, Marketplace level: table load, search, filters, sort and paging (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Changed on staging: outlet_id is sent for Outlet logins.
+        - data.page is echoed; the UI keeps limit itself for the page count.
+
+        Response fields the console reads: `data.items[].id`, `data.items[].tax_name`, `data.items[].tax_type`, `data.items[].tax_type_name`, `data.items[].tax_value`, `data.items[].applies_on`, `data.items[].applies_on_name`, `data.items[].currency`, `data.items[].country_iso`, `data.items[].regulation_code`, `data.items[].priority`, `data.items[].is_stackable`, `data.items[].is_inclusive`, `data.items[].is_compound`, `data.items[].status`, `data.items[].status_name`, `data.items[].created_at`, `data.items[].updated_at`, `data.page`, `data.total`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          description: "1-based."
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "Rows per page; UI uses 10 (server default 20, max 100)."
+          schema:
+            type: "integer"
+            example: "10"
+        - name: "sort_by"
+          in: "query"
+          required: false
+          description: "A value from `GET /api/v1/extensions/tax/marketplace/filters` sort_options; default created_at_desc."
+          schema:
+            type: "string"
+            example: "created_at_desc"
+        - name: "search"
+          in: "query"
+          required: false
+          description: "Tax name search."
+          schema:
+            type: "string"
+            example: "VAT"
+        - name: "country"
+          in: "query"
+          required: false
+          description: "Selected country (`GET /api/v1/auth/tenant/countries/active`)."
+          schema:
+            type: "string"
+            example: "IN"
+        - name: "status"
+          in: "query"
+          required: false
+          description: "Repeat the parameter for several values (status=1&status=0)."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "tax_type"
+          in: "query"
+          required: false
+          description: "1 Percentage, 2 Fixed; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "applies_on"
+          in: "query"
+          required: false
+          description: "1-6; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "2"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "Sent only for Outlet logins: the outlet's numeric id from `GET /api/v1/users/outlets/{id}`."
+          schema:
+            type: "integer"
+            example: "2101"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListMarketplaceTaxRulesResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 3001
+                      tax_name: "QA VAT"
+                      tax_type: 1
+                      tax_type_name: "Percentage"
+                      tax_value: 12.5
+                      applies_on: 2
+                      applies_on_name: "Subtotal"
+                      currency: "INR"
+                      country_iso: "IN"
+                      regulation_code: ""
+                      priority: 1
+                      is_stackable: true
+                      is_inclusive: false
+                      is_compound: false
+                      status: 1
+                      status_name: "Active"
+                      created_at: "2026-11-20T10:30:00Z"
+                      updated_at: "2026-11-21T08:00:00Z"
+                  page: 1
+                  total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleCreateMarketplaceTaxRule"
+      summary: "Create marketplace tax rule"
+      description: |-
+        Tax tab, Marketplace level: Create tax dialog Save (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: the rule applies to new orders and prices on the customer shop site for the country at once.
+        - Changed on staging: exemptions[] (per store, optional outlet lists) replaces exempt_store_ids.
+        - Returns the rule id used by `GET /api/v1/extensions/tax/marketplace/{tax_id}`, `GET /api/v1/extensions/activity-logs`, `PUT /api/v1/extensions/tax/marketplace/{tax_id}`, `POST /api/v1/extensions/tax/marketplace/{tax_id}/duplicate`, `PATCH /api/v1/extensions/tax/marketplace/{tax_id}/status` and `POST /api/v1/extensions/tax/marketplace/{tax_id}/delete`.
+
+        Errors seen in the code:
+        - 400: duplicate name
+        - 400: percentage above 100
+        - 400: second active wallet tax for the country
+
+        Response fields the console reads: `data.id`, `data.tax_name`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleCreateMarketplaceTaxRuleRequest"
+            examples:
+              tax:
+                summary: "Tax tab, Marketplace level: Create tax dialog Save."
+                value:
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_value: 12.5
+                  applies_on: 2
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  priority: 1
+                  regulation_code: ""
+                  country_iso: "IN"
+                  currency: "INR"
+              exempt_one_whole_store_and_two_outlets_o:
+                summary: "Exempt one whole store and two outlets of another"
+                value:
+                  tax_name: "QA VAT exempt"
+                  tax_type: 1
+                  tax_value: 12.5
+                  applies_on: 2
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  priority: 1
+                  regulation_code: ""
+                  country_iso: "IN"
+                  currency: "INR"
+                  exemptions:
+                    - store_id: 2001
+                      mode: "all"
+                    - store_id: 2002
+                      add_outlet_ids:
+                        - 2201
+                        - 2202
+              fixed_delivery_tax:
+                summary: "Fixed delivery tax"
+                value:
+                  tax_name: "QA delivery fee tax"
+                  tax_type: 2
+                  tax_value: 1.5
+                  applies_on: 4
+                  is_stackable: false
+                  is_inclusive: false
+                  is_compound: false
+                  priority: 1
+                  regulation_code: ""
+                  country_iso: "IN"
+                  currency: "INR"
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCreateMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3001
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 12.5
+                  applies_on: 2
+                  applies_on_name: "Subtotal"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/extensions/tax/store:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleListStoreLevelTaxRules"
+      summary: "List store-level tax rules (staging only)"
+      description: |-
+        Tax tab, Store level: table load, store choice, search, filters, sort and paging (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet (own stores).
+
+        Staging only: on the staging branch, not yet released to production.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Replaces another console call (the store id moved from the path to the store_id query).
+
+        Response fields the console reads: `data.items[].id`, `data.items[].tax_name`, `data.items[].tax_type`, `data.items[].tax_type_name`, `data.items[].tax_value`, `data.items[].applies_on`, `data.items[].applies_on_name`, `data.items[].currency`, `data.items[].country_iso`, `data.items[].regulation_code`, `data.items[].priority`, `data.items[].is_stackable`, `data.items[].is_inclusive`, `data.items[].is_compound`, `data.items[].status`, `data.items[].status_name`, `data.items[].created_at`, `data.items[].updated_at`, `data.items[].store_id`, `data.items[].store_name`, `data.page`, `data.total`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "query"
+          required: false
+          description: "The chosen store. Left out: Admin gets every store, a single-store user is pinned by the server. Repeat for several stores."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "2001"
+        - name: "page"
+          in: "query"
+          required: false
+          description: "1-based."
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "Rows per page; UI uses 10 (server default 20, max 100)."
+          schema:
+            type: "integer"
+            example: "10"
+        - name: "sort_by"
+          in: "query"
+          required: false
+          description: "A value from `GET /api/v1/extensions/tax/marketplace/filters` sort_options; default created_at_desc."
+          schema:
+            type: "string"
+            example: "created_at_desc"
+        - name: "search"
+          in: "query"
+          required: false
+          description: "Tax name search."
+          schema:
+            type: "string"
+            example: "VAT"
+        - name: "country"
+          in: "query"
+          required: false
+          description: "Selected country (`GET /api/v1/auth/tenant/countries/active`)."
+          schema:
+            type: "string"
+            example: "IN"
+        - name: "status"
+          in: "query"
+          required: false
+          description: "Repeat the parameter for several values (status=1&status=0)."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "tax_type"
+          in: "query"
+          required: false
+          description: "1 Percentage, 2 Fixed; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "1"
+        - name: "applies_on"
+          in: "query"
+          required: false
+          description: "1-6; repeatable."
+          schema:
+            type: "array"
+            items:
+              type: "integer"
+            example: "2"
+        - name: "outlet_id"
+          in: "query"
+          required: false
+          description: "Sent only for Outlet logins: the outlet's numeric id from `GET /api/v1/users/outlets/{id}`."
+          schema:
+            type: "integer"
+            example: "2101"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListStoreLevelTaxRulesResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 3002
+                      tax_name: "QA store levy"
+                      tax_type: 1
+                      tax_type_name: "Percentage"
+                      tax_value: 12.5
+                      applies_on: 2
+                      applies_on_name: "Subtotal"
+                      currency: "INR"
+                      country_iso: "IN"
+                      regulation_code: ""
+                      priority: 1
+                      is_stackable: true
+                      is_inclusive: false
+                      is_compound: false
+                      status: 1
+                      status_name: "Active"
+                      created_at: "2026-11-20T10:30:00Z"
+                      updated_at: "2026-11-21T08:00:00Z"
+                      store_id: 2001
+                      store_name: "QA Store One"
+                  page: 1
+                  total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/extensions/tax/store/{store_id}:
+    post:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleCreateStoreLevelTaxRule"
+      summary: "Create store-level tax rule"
+      description: |-
+        Tax tab, Store level: Create tax dialog Save for the chosen store (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager (own stores), Merchant.
+
+        Test notes:
+        - Side effect: changes prices / order totals of that store on the customer shop site.
+
+        Errors seen in the code:
+        - 400: duplicate name in the store
+
+        Response fields the console reads: `data.id`, `data.tax_name`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "path"
+          required: true
+          description: "store id from `POST /api/v1/users/store/list` (user_id)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleCreateStoreLevelTaxRuleRequest"
+            example:
+              tax_name: "QA store levy"
+              tax_type: 1
+              tax_value: 12.5
+              applies_on: 1
+              is_stackable: false
+              is_inclusive: false
+              is_compound: false
+              priority: 1
+              regulation_code: ""
+              country_iso: "IN"
+              currency: "INR"
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleCreateStoreLevelTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3002
+                  tax_name: "QA store levy"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 12.5
+                  applies_on: 1
+                  applies_on_name: "Products"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: false
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/tax/marketplace/{tax_id}:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleOpenMarketplaceTaxRule"
+      summary: "Open marketplace tax rule"
+      description: |-
+        Tax tab: View dialog, detail page and Edit dialog of a marketplace rule (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Try a store-level rule id here; expect 404.
+
+        Errors seen in the code:
+        - 404: unknown rule id
+
+        Response fields the console reads: `data.id`, `data.tax_name`, `data.tax_type`, `data.tax_type_name`, `data.tax_value`, `data.applies_on`, `data.applies_on_name`, `data.currency`, `data.country_iso`, `data.regulation_code`, `data.priority`, `data.is_stackable`, `data.is_inclusive`, `data.is_compound`, `data.status`, `data.status_name`, `data.created_at`, `data.updated_at`, `data.store_id`, `data.exempt_stores[].store_id`, `data.exempt_stores[].store_name`, `data.exempt_stores[].all_outlets`, `data.exempt_stores[].selected_outlet_count`, `data.exempt_stores[].total_outlet_count`, `data.store_detail.store_name`, `data.store_detail.store_id`, `data.store_detail.business_type`, `data.store_detail.active_outlets`, `data.created_by_user.name`, `data.created_by_user.avatar_url`, `data.updated_by_user.name`, `data.updated_by_user.avatar_url`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleOpenMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3001
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 12.5
+                  applies_on: 2
+                  applies_on_name: "Subtotal"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+                  store_id: null
+                  exempt_stores:
+                    - store_id: 2001
+                      store_name: "QA Store One"
+                      all_outlets: true
+                      selected_outlet_count: 0
+                      total_outlet_count: 2
+                  store_detail: null
+                  created_by_user:
+                    name: "QA Admin"
+                    avatar_url: ""
+                  updated_by_user:
+                    name: "QA Admin"
+                    avatar_url: ""
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleUpdateMarketplaceTaxRule"
+      summary: "Update marketplace tax rule"
+      description: |-
+        Tax tab, Marketplace level: Edit dialog Save (including exemption changes) (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: new orders on the customer shop site use the new rate at once.
+        - Changed on staging: exemptions[] deltas replace exempt_store_ids.
+
+        Errors seen in the code:
+        - 404: unknown rule id
+        - 400: duplicate name
+
+        Response fields the console reads: `data.id`, `data.tax_name`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateMarketplaceTaxRuleRequest"
+            examples:
+              tax:
+                summary: "Tax tab, Marketplace level: Edit dialog Save (including exemption changes)."
+                value:
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_value: 15
+                  applies_on: 2
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  priority: 1
+                  regulation_code: ""
+                  country_iso: "IN"
+                  currency: "INR"
+              remove_one_store_s_exemption:
+                summary: "Remove one store's exemption"
+                value:
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_value: 12.5
+                  applies_on: 2
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  priority: 1
+                  regulation_code: ""
+                  country_iso: "IN"
+                  currency: "INR"
+                  exemptions:
+                    - store_id: 2001
+                      mode: "none"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3001
+                  tax_name: "QA VAT"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 15
+                  applies_on: 2
+                  applies_on_name: "Subtotal"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/tax/store/{store_id}/{tax_id}:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleOpenStoreLevelTaxRule"
+      summary: "Open store-level tax rule"
+      description: |-
+        Tax tab: View dialog, detail page and Edit dialog of a store rule (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet (own stores).
+
+        Test notes:
+        - Side effect: none (read only).
+
+        Errors seen in the code:
+        - 404: rule not in that store
+
+        Response fields the console reads: `data.id`, `data.tax_name`, `data.tax_type`, `data.tax_type_name`, `data.tax_value`, `data.applies_on`, `data.applies_on_name`, `data.currency`, `data.country_iso`, `data.regulation_code`, `data.priority`, `data.is_stackable`, `data.is_inclusive`, `data.is_compound`, `data.status`, `data.status_name`, `data.created_at`, `data.updated_at`, `data.store_id`, `data.exempt_stores[].store_id`, `data.exempt_stores[].store_name`, `data.exempt_stores[].all_outlets`, `data.exempt_stores[].selected_outlet_count`, `data.exempt_stores[].total_outlet_count`, `data.store_detail.store_name`, `data.store_detail.store_id`, `data.store_detail.business_type`, `data.store_detail.active_outlets`, `data.created_by_user.name`, `data.created_by_user.avatar_url`, `data.updated_by_user.name`, `data.updated_by_user.avatar_url`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "path"
+          required: true
+          description: "store id from `POST /api/v1/users/store/list` (user_id)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3002"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleOpenStoreLevelTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3002
+                  tax_name: "QA store levy"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 12.5
+                  applies_on: 2
+                  applies_on_name: "Subtotal"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+                  store_id: 2001
+                  exempt_stores: []
+                  store_detail:
+                    store_name: "QA Store One"
+                    store_id: 2001
+                    business_type: "Restaurant"
+                    active_outlets: 2
+                  created_by_user:
+                    name: "QA Admin"
+                    avatar_url: ""
+                  updated_by_user:
+                    name: "QA Admin"
+                    avatar_url: ""
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleUpdateStoreLevelTaxRule"
+      summary: "Update store-level tax rule"
+      description: |-
+        Tax tab, Store level: Edit dialog Save (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager (own stores), Merchant.
+
+        Test notes:
+        - Side effect: changes that store's prices / order totals at once.
+
+        Errors seen in the code:
+        - 404: rule not in that store
+
+        Response fields the console reads: `data.id`, `data.tax_name`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "path"
+          required: true
+          description: "store id from `POST /api/v1/users/store/list` (user_id)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3002"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleUpdateStoreLevelTaxRuleRequest"
+            example:
+              tax_name: "QA store levy"
+              tax_type: 1
+              tax_value: 5
+              applies_on: 1
+              is_stackable: false
+              is_inclusive: false
+              is_compound: false
+              priority: 1
+              regulation_code: ""
+              country_iso: "IN"
+              currency: "INR"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleUpdateStoreLevelTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  id: 3002
+                  tax_name: "QA store levy"
+                  tax_type: 1
+                  tax_type_name: "Percentage"
+                  tax_value: 5
+                  applies_on: 2
+                  applies_on_name: "Subtotal"
+                  currency: "INR"
+                  country_iso: "IN"
+                  regulation_code: ""
+                  priority: 1
+                  is_stackable: true
+                  is_inclusive: false
+                  is_compound: false
+                  status: 1
+                  status_name: "Active"
+                  created_at: "2026-11-20T10:30:00Z"
+                  updated_at: "2026-11-21T08:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/activity-logs:
+    get:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleTaxRuleHistory"
+      summary: "Tax rule history (staging only)"
+      description: |-
+        Tax detail page: the activity timeline (created, updated, activated ...), newest first, with Load more (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager, Merchant, Outlet.
+
+        Staging only: on the staging branch, not yet released to production.
+
+        Test notes:
+        - Side effect: none (read only).
+        - Empty next_cursor means no more pages.
+        - A save in `PUT /api/v1/extensions/tax/marketplace/{tax_id}` / `PUT /api/v1/extensions/tax/store/{store_id}/{tax_id}` or a toggle in `PATCH /api/v1/extensions/tax/marketplace/{tax_id}/status` / `PATCH /api/v1/extensions/tax/store/{store_id}/{tax_id}/status` adds an entry here.
+
+        Errors seen in the code:
+        - 400: entity_type or entity_id missing
+
+        Response fields the console reads: `data.items[].id`, `data.items[].action`, `data.items[].action_name`, `data.items[].changes`, `data.items[].performed_at`, `data.items[].performed_by`, `data.next_cursor`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "entity_type"
+          in: "query"
+          required: true
+          description: "1 = tax rule."
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "entity_id"
+          in: "query"
+          required: true
+          description: "The rule id (`GET /api/v1/extensions/tax/marketplace/{tax_id}` / `GET /api/v1/extensions/tax/store/{store_id}/{tax_id}`)."
+          schema:
+            type: "string"
+            example: "3001"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "20."
+          schema:
+            type: "integer"
+            example: "20"
+        - name: "cursor"
+          in: "query"
+          required: false
+          description: "data.next_cursor of the previous page; leave out for the first page."
+          schema:
+            type: "string"
+            example: ""
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleTaxRuleHistoryResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 9001
+                      action: 2
+                      action_name: "UPDATED"
+                      changes:
+                        tax_value:
+                          old: 10
+                          new: 12.5
+                      performed_at: "2026-11-21T08:00:00Z"
+                      performed_by: "QA Admin"
+                  next_cursor: ""
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/extensions/tax/marketplace/{tax_id}/duplicate:
+    post:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleDuplicateMarketplaceTaxRule"
+      summary: "Duplicate marketplace tax rule"
+      description: |-
+        Tax tab, Marketplace level: row menu Duplicate (a copy at marketplace level) or Duplicate to stores (a copy in each chosen store) (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: creates new rules (marketplace copy, or one store rule per target store).
+        - With target_store_ids: 201 when a copy was added, 207 when some stores failed (see failed_store_ids), 200 when nothing was added. Plain copy: 201 with the new rule in data.
+        - Changed on staging: the optional target_store_ids body (Duplicate to stores) is new.
+        - Store-level rules have no duplicate action in the UI.
+
+        Response fields the console reads: `data.message`, `data.failed`, `data.failed_store_ids`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleDuplicateMarketplaceTaxRuleRequest"
+            example:
+              target_store_ids:
+                - 2001
+                - 2002
+      responses:
+        "201":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDuplicateMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  message: "Copied to 2 stores"
+                  failed: 0
+                  failed_store_ids: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/tax/marketplace/{tax_id}/status:
+    patch:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleActivateOrDeactivateMarketplaceTaxRule"
+      summary: "Activate or deactivate marketplace tax rule"
+      description: |-
+        Tax tab: status switch of a marketplace rule, and Deactivate offered when a delete is refused (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Side effect: deactivating stops the tax on new orders at once; activating applies it again.
+
+        Errors seen in the code:
+        - 400: already in that state
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleActivateOrDeactivateMarketplaceTaxRuleRequest"
+            example:
+              is_active: false
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleActivateOrDeactivateMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  status: "updated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/tax/store/{store_id}/{tax_id}/status:
+    patch:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleActivateOrDeactivateStoreLevelTaxRule"
+      summary: "Activate or deactivate store-level tax rule"
+      description: |-
+        Tax tab: status switch of a store rule (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager (own stores), Merchant.
+
+        Test notes:
+        - Side effect: changes that store's order totals at once.
+
+        Errors seen in the code:
+        - 400: already in that state
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "path"
+          required: true
+          description: "store id from `POST /api/v1/users/store/list` (user_id)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3002"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsoleActivateOrDeactivateStoreLevelTaxRuleRequest"
+            example:
+              is_active: true
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleActivateOrDeactivateStoreLevelTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  status: "updated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/extensions/tax/marketplace/{tax_id}/delete:
+    post:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleDeleteMarketplaceTaxRule"
+      summary: "Delete marketplace tax rule"
+      description: |-
+        Tax tab: row menu Delete after confirmation (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin.
+
+        Test notes:
+        - Destructive: removes the rule. Delete only rules created by `POST /api/v1/extensions/tax/marketplace`.
+        - No request body.
+        - Changed on staging: on 409 the UI offers Deactivate (`PATCH /api/v1/extensions/tax/marketplace/{tax_id}/status`) instead.
+
+        Errors seen in the code:
+        - 409: the rule was used on past orders
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3001"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteMarketplaceTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  status: "deleted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "the rule was used on past orders"
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  type: "DUPLICATE_ENTRY"
+                  message: "This tax was used on past orders and cannot be deleted. Deactivate it instead."
+  /api/v1/extensions/tax/store/{store_id}/{tax_id}/delete:
+    post:
+      tags:
+        - "extensions-console-settings"
+      operationId: "extensions_consoleDeleteStoreLevelTaxRule"
+      summary: "Delete store-level tax rule"
+      description: |-
+        Tax tab, Store level: row menu Delete after confirmation (General settings and tax > Tax).
+
+        Roles that use it in the console: Admin, Manager (own stores), Merchant.
+
+        Test notes:
+        - Destructive: removes the rule. Delete only rules created by `POST /api/v1/extensions/tax/store/{store_id}`.
+        - No request body.
+        - Changed on staging: on 409 the UI offers Deactivate (`PATCH /api/v1/extensions/tax/store/{store_id}/{tax_id}/status`).
+
+        Errors seen in the code:
+        - 409: the rule was used on past orders
+
+        Response fields the console reads: `success`.
+
+        Console source: dh-settings-react staging (95470c8).
+      x-source-commit: "dh-settings-react staging (95470c8)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "store_id"
+          in: "path"
+          required: true
+          description: "store id from `POST /api/v1/users/store/list` (user_id)"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "tax_id"
+          in: "path"
+          required: true
+          description: "data.items[].id from `GET /api/v1/extensions/tax/marketplace` / `GET /api/v1/extensions/tax/store`, or data.id from `POST /api/v1/extensions/tax/marketplace` / `POST /api/v1/extensions/tax/store/{store_id}`"
+          schema:
+            type: "integer"
+            example: "3002"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleDeleteStoreLevelTaxRuleResponse"
+              example:
+                success: true
+                data:
+                  status: "deleted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "the rule was used on past orders"
+          content:
+            application/json:
+              example:
+                success: false
+                error:
+                  type: "DUPLICATE_ENTRY"
+                  message: "This tax was used on past orders and cannot be deleted. Deactivate it instead."
+  /api/v1/extensions/tax/product-taxes:
+    get:
+      tags:
+        - "extensions-console-catalogue"
+      operationId: "extensions_consoleListProductTaxesOfTheStore"
+      summary: "List product taxes of the store (staging only)"
+      description: |-
+        Product form, Product Tax picker (next to Charge tax): the store's active product-level taxes; when editing, the product's current taxes come back ticked (Catalogue > Create and edit items).
+
+        Roles that use it in the console: Admin, Manager, Merchant.
+
+        Staging only: on the staging branch, not yet released to production.
+
+        Test notes:
+        - Side effect: none (read only).
+        - tax_type 1 = percentage, 2 = fixed amount. Ticked ids go to `POST /api/v1/catalog/item`/`PUT /api/v1/catalog/item/{id}` tax_ids (product only).
+
+        Response fields the console reads: `data.items[].id`, `data.items[].tax_name`, `data.items[].tax_type`, `data.items[].tax_value`, `data.items[].is_mapped`, `data.total`.
+
+        Console source: dh-catalogue-react staging (a73dadb).
+      x-source-commit: "dh-catalogue-react staging (a73dadb)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          description: "UI sends 1"
+          schema:
+            type: "integer"
+            example: "1"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "UI sends 100 (the maximum)"
+          schema:
+            type: "integer"
+            example: "100"
+        - name: "store_id"
+          in: "query"
+          required: false
+          description: "Admin/Manager: picked store's user_id (an Admin must send one); Merchant: leave out"
+          schema:
+            type: "integer"
+            example: "2001"
+        - name: "item_id"
+          in: "query"
+          required: false
+          description: "editing: the product's item_id (`POST /api/v1/catalog/item/list`); marks its taxes is_mapped"
+          schema:
+            type: "integer"
+            example: "5011"
+        - name: "search"
+          in: "query"
+          required: false
+          description: "not sent by the picker"
+          schema:
+            type: "string"
+            example: ""
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: "Success."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsoleListProductTaxesOfTheStoreResponse"
+              example:
+                success: true
+                data:
+                  items:
+                    - id: 61
+                      tax_name: "VAT"
+                      tax_type: 1
+                      tax_value: 12.5
+                      is_mapped: true
+                  total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    ErrorResponse:
+      type: "object"
+      required:
+        - "success"
+        - "error"
+      properties:
+        success:
+          type: "boolean"
+          example: false
+        error:
+          type: "object"
+          required:
+            - "type"
+            - "message"
+          properties:
+            type:
+              type: "string"
+              example: "VALIDATION_FAILED"
+            message:
+              type: "string"
+              example: "Validation failed"
+            details:
+              description: "Field errors for validation failures."
+        meta:
+          type: "object"
+          additionalProperties: true
+    EdgeError:
+      type: "object"
+      description: "Body the gateway returns when it rejects the token before the request reaches the service."
+      properties:
+        error:
+          type: "string"
+          example: "authorization required (Bearer token or API key)"
+    ConsoleTaxFilterAndSortOptionsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            filters:
+              type: "object"
+              properties:
+                status:
+                  type: "array"
+                  items:
+                    type: "object"
+                    properties:
+                      label:
+                        type: "string"
+                      value:
+                        type: "integer"
+                type:
+                  type: "array"
+                  items:
+                    type: "object"
+                    properties:
+                      label:
+                        type: "string"
+                      value:
+                        type: "integer"
+                applies_on:
+                  type: "array"
+                  items:
+                    type: "object"
+                    properties:
+                      label:
+                        type: "string"
+                      value:
+                        type: "integer"
+            sort_options:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  label:
+                    type: "string"
+                  value:
+                    type: "string"
+    ConsoleTaxSummaryCardsResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            total:
+              type: "integer"
+            active:
+              type: "integer"
+            inactive:
+              type: "integer"
+            marketplace_tax_count:
+              type: "integer"
+            store_tax_count:
+              type: "integer"
+    ConsoleListMarketplaceTaxRulesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  tax_name:
+                    type: "string"
+                  tax_type:
+                    type: "integer"
+                  tax_type_name:
+                    type: "string"
+                  tax_value:
+                    type: "number"
+                  applies_on:
+                    type: "integer"
+                  applies_on_name:
+                    type: "string"
+                  currency:
+                    type: "string"
+                  country_iso:
+                    type: "string"
+                  regulation_code:
+                    type: "string"
+                  priority:
+                    type: "integer"
+                  is_stackable:
+                    type: "boolean"
+                  is_inclusive:
+                    type: "boolean"
+                  is_compound:
+                    type: "boolean"
+                  status:
+                    type: "integer"
+                  status_name:
+                    type: "string"
+                  created_at:
+                    type: "string"
+                    format: "date-time"
+                  updated_at:
+                    type: "string"
+                    format: "date-time"
+            page:
+              type: "integer"
+            total:
+              type: "integer"
+    ConsoleListStoreLevelTaxRulesResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  tax_name:
+                    type: "string"
+                  tax_type:
+                    type: "integer"
+                  tax_type_name:
+                    type: "string"
+                  tax_value:
+                    type: "number"
+                  applies_on:
+                    type: "integer"
+                  applies_on_name:
+                    type: "string"
+                  currency:
+                    type: "string"
+                  country_iso:
+                    type: "string"
+                  regulation_code:
+                    type: "string"
+                  priority:
+                    type: "integer"
+                  is_stackable:
+                    type: "boolean"
+                  is_inclusive:
+                    type: "boolean"
+                  is_compound:
+                    type: "boolean"
+                  status:
+                    type: "integer"
+                  status_name:
+                    type: "string"
+                  created_at:
+                    type: "string"
+                    format: "date-time"
+                  updated_at:
+                    type: "string"
+                    format: "date-time"
+                  store_id:
+                    type: "integer"
+                  store_name:
+                    type: "string"
+            page:
+              type: "integer"
+            total:
+              type: "integer"
+    ConsoleCreateMarketplaceTaxRuleRequest:
+      type: "object"
+      properties:
+        tax_name:
+          type: "string"
+          description: "Required; not digits only; at most 40 characters; only letters, digits, spaces and . , - _ (UI). Server: at most 255, unique per tenant/store."
+        tax_type:
+          type: "integer"
+          description: "1 = Percentage, 2 = Fixed amount."
+        tax_value:
+          type: "number"
+          description: "Required. Percentage: 0-100; Fixed: 0 or more. A value of 0 asks for confirmation first (UI)."
+        applies_on:
+          type: "integer"
+          description: "1 Products, 2 Subtotal, 3 Total, 4 Delivery, 5 Wallet, 6 Subscriptions. Store level offers only 1-4."
+        is_stackable:
+          type: "boolean"
+          description: "Always false for Products; reset when switching to Products, Delivery or Wallet."
+        is_inclusive:
+          type: "boolean"
+          description: "UI always sends false."
+        is_compound:
+          type: "boolean"
+          description: "UI always sends false."
+        priority:
+          type: "integer"
+          description: "UI always sends 1."
+        regulation_code:
+          type: "string"
+          description: "Kept from the rule being edited, else empty string."
+        country_iso:
+          type: "string"
+          description: "ISO 3166-1 alpha-2 from the country selector (`GET /api/v1/auth/tenant/countries/active`); required (UI)."
+        currency:
+          type: "string"
+          description: "Currency of the selected country (`GET /api/v1/auth/tenant/countries/active`)."
+        exemptions:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "Store id from `POST /api/v1/users/store/list`."
+              mode:
+                type: "string"
+                description: "\"all\" = whole store exempt, \"none\" = remove the store's exemption."
+              add_outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlets (`POST /api/v1/users/outlets/list` outlet_id) to exempt when only some outlets are exempt."
+              remove_outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlets to take out of the exemption."
+            required:
+              - "store_id"
+          description: "Sent only when the exempt-stores picker changed something. Stores not listed are untouched."
+      required:
+        - "tax_name"
+        - "tax_type"
+        - "tax_value"
+        - "applies_on"
+        - "country_iso"
+    ConsoleCreateMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "number"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+    ConsoleCreateStoreLevelTaxRuleRequest:
+      type: "object"
+      properties:
+        tax_name:
+          type: "string"
+          description: "Required; not digits only; at most 40 characters; only letters, digits, spaces and . , - _ (UI). Server: at most 255, unique per tenant/store."
+        tax_type:
+          type: "integer"
+          description: "1 = Percentage, 2 = Fixed amount."
+        tax_value:
+          type: "number"
+          description: "Required. Percentage: 0-100; Fixed: 0 or more. A value of 0 asks for confirmation first (UI)."
+        applies_on:
+          type: "integer"
+          description: "1 Products, 2 Subtotal, 3 Total, 4 Delivery, 5 Wallet, 6 Subscriptions. Store level offers only 1-4."
+        is_stackable:
+          type: "boolean"
+          description: "Always false for Products; reset when switching to Products, Delivery or Wallet."
+        is_inclusive:
+          type: "boolean"
+          description: "UI always sends false."
+        is_compound:
+          type: "boolean"
+          description: "UI always sends false."
+        priority:
+          type: "integer"
+          description: "UI always sends 1."
+        regulation_code:
+          type: "string"
+          description: "Kept from the rule being edited, else empty string."
+        country_iso:
+          type: "string"
+          description: "ISO 3166-1 alpha-2 from the country selector (`GET /api/v1/auth/tenant/countries/active`); required (UI)."
+        currency:
+          type: "string"
+          description: "Currency of the selected country (`GET /api/v1/auth/tenant/countries/active`)."
+      required:
+        - "tax_name"
+        - "tax_type"
+        - "tax_value"
+        - "applies_on"
+        - "country_iso"
+    ConsoleCreateStoreLevelTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "number"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+    ConsoleOpenMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "number"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            store_id:
+              nullable: true
+            exempt_stores:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  store_id:
+                    type: "integer"
+                  store_name:
+                    type: "string"
+                  all_outlets:
+                    type: "boolean"
+                  selected_outlet_count:
+                    type: "integer"
+                  total_outlet_count:
+                    type: "integer"
+            store_detail:
+              nullable: true
+            created_by_user:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                avatar_url:
+                  type: "string"
+            updated_by_user:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                avatar_url:
+                  type: "string"
+    ConsoleOpenStoreLevelTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "number"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+            store_id:
+              type: "integer"
+            exempt_stores:
+              type: "array"
+              items: {}
+            store_detail:
+              type: "object"
+              properties:
+                store_name:
+                  type: "string"
+                store_id:
+                  type: "integer"
+                business_type:
+                  type: "string"
+                active_outlets:
+                  type: "integer"
+            created_by_user:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                avatar_url:
+                  type: "string"
+            updated_by_user:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                avatar_url:
+                  type: "string"
+    ConsoleTaxRuleHistoryResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  action:
+                    type: "integer"
+                  action_name:
+                    type: "string"
+                  changes:
+                    type: "object"
+                    properties:
+                      tax_value:
+                        type: "object"
+                        properties:
+                          old:
+                            type: "integer"
+                          new:
+                            type: "number"
+                  performed_at:
+                    type: "string"
+                    format: "date-time"
+                  performed_by:
+                    type: "string"
+            next_cursor:
+              type: "string"
+    ConsoleUpdateMarketplaceTaxRuleRequest:
+      type: "object"
+      properties:
+        tax_name:
+          type: "string"
+          description: "Required; not digits only; at most 40 characters; only letters, digits, spaces and . , - _ (UI). Server: at most 255, unique per tenant/store."
+        tax_type:
+          type: "integer"
+          description: "1 = Percentage, 2 = Fixed amount."
+        tax_value:
+          type: "number"
+          description: "Required. Percentage: 0-100; Fixed: 0 or more. A value of 0 asks for confirmation first (UI)."
+        applies_on:
+          type: "integer"
+          description: "1 Products, 2 Subtotal, 3 Total, 4 Delivery, 5 Wallet, 6 Subscriptions. Store level offers only 1-4."
+        is_stackable:
+          type: "boolean"
+          description: "Always false for Products; reset when switching to Products, Delivery or Wallet."
+        is_inclusive:
+          type: "boolean"
+          description: "UI always sends false."
+        is_compound:
+          type: "boolean"
+          description: "UI always sends false."
+        priority:
+          type: "integer"
+          description: "UI always sends 1."
+        regulation_code:
+          type: "string"
+          description: "Kept from the rule being edited, else empty string."
+        country_iso:
+          type: "string"
+          description: "ISO 3166-1 alpha-2 from the country selector (`GET /api/v1/auth/tenant/countries/active`); required (UI)."
+        currency:
+          type: "string"
+          description: "Currency of the selected country (`GET /api/v1/auth/tenant/countries/active`)."
+        exemptions:
+          type: "array"
+          items:
+            type: "object"
+            properties:
+              store_id:
+                type: "integer"
+                description: "Store id from `POST /api/v1/users/store/list`."
+              mode:
+                type: "string"
+                description: "\"all\" = whole store exempt, \"none\" = remove the store's exemption."
+              add_outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlets (`POST /api/v1/users/outlets/list` outlet_id) to exempt when only some outlets are exempt."
+              remove_outlet_ids:
+                type: "array"
+                items:
+                  type: "integer"
+                description: "Outlets to take out of the exemption."
+            required:
+              - "store_id"
+          description: "Sent only when the exempt-stores picker changed something. Stores not listed are untouched."
+      required:
+        - "tax_name"
+        - "tax_type"
+        - "tax_value"
+        - "applies_on"
+        - "country_iso"
+    ConsoleUpdateMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "integer"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+    ConsoleUpdateStoreLevelTaxRuleRequest:
+      type: "object"
+      properties:
+        tax_name:
+          type: "string"
+          description: "Required; not digits only; at most 40 characters; only letters, digits, spaces and . , - _ (UI). Server: at most 255, unique per tenant/store."
+        tax_type:
+          type: "integer"
+          description: "1 = Percentage, 2 = Fixed amount."
+        tax_value:
+          type: "number"
+          description: "Required. Percentage: 0-100; Fixed: 0 or more. A value of 0 asks for confirmation first (UI)."
+        applies_on:
+          type: "integer"
+          description: "1 Products, 2 Subtotal, 3 Total, 4 Delivery, 5 Wallet, 6 Subscriptions. Store level offers only 1-4."
+        is_stackable:
+          type: "boolean"
+          description: "Always false for Products; reset when switching to Products, Delivery or Wallet."
+        is_inclusive:
+          type: "boolean"
+          description: "UI always sends false."
+        is_compound:
+          type: "boolean"
+          description: "UI always sends false."
+        priority:
+          type: "integer"
+          description: "UI always sends 1."
+        regulation_code:
+          type: "string"
+          description: "Kept from the rule being edited, else empty string."
+        country_iso:
+          type: "string"
+          description: "ISO 3166-1 alpha-2 from the country selector (`GET /api/v1/auth/tenant/countries/active`); required (UI)."
+        currency:
+          type: "string"
+          description: "Currency of the selected country (`GET /api/v1/auth/tenant/countries/active`)."
+      required:
+        - "tax_name"
+        - "tax_type"
+        - "tax_value"
+        - "applies_on"
+        - "country_iso"
+    ConsoleUpdateStoreLevelTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            id:
+              type: "integer"
+            tax_name:
+              type: "string"
+            tax_type:
+              type: "integer"
+            tax_type_name:
+              type: "string"
+            tax_value:
+              type: "integer"
+            applies_on:
+              type: "integer"
+            applies_on_name:
+              type: "string"
+            currency:
+              type: "string"
+            country_iso:
+              type: "string"
+            regulation_code:
+              type: "string"
+            priority:
+              type: "integer"
+            is_stackable:
+              type: "boolean"
+            is_inclusive:
+              type: "boolean"
+            is_compound:
+              type: "boolean"
+            status:
+              type: "integer"
+            status_name:
+              type: "string"
+            created_at:
+              type: "string"
+              format: "date-time"
+            updated_at:
+              type: "string"
+              format: "date-time"
+    ConsoleDuplicateMarketplaceTaxRuleRequest:
+      type: "object"
+      properties:
+        target_store_ids:
+          type: "array"
+          items:
+            type: "integer"
+          description: "Duplicate to stores: store ids from `POST /api/v1/users/store/list` (duplicate tree). Leave the body out for a plain marketplace copy."
+    ConsoleDuplicateMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            message:
+              type: "string"
+            failed:
+              type: "integer"
+            failed_store_ids:
+              type: "array"
+              items: {}
+    ConsoleActivateOrDeactivateMarketplaceTaxRuleRequest:
+      type: "object"
+      properties:
+        is_active:
+          type: "boolean"
+          description: "true to activate, false to deactivate."
+      required:
+        - "is_active"
+    ConsoleActivateOrDeactivateMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            status:
+              type: "string"
+    ConsoleActivateOrDeactivateStoreLevelTaxRuleRequest:
+      type: "object"
+      properties:
+        is_active:
+          type: "boolean"
+          description: "true to activate, false to deactivate."
+      required:
+        - "is_active"
+    ConsoleActivateOrDeactivateStoreLevelTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            status:
+              type: "string"
+    ConsoleDeleteMarketplaceTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            status:
+              type: "string"
+    ConsoleDeleteStoreLevelTaxRuleResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            status:
+              type: "string"
+    ConsoleListProductTaxesOfTheStoreResponse:
+      type: "object"
+      properties:
+        success:
+          type: "boolean"
+        data:
+          type: "object"
+          properties:
+            items:
+              type: "array"
+              items:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                  tax_name:
+                    type: "string"
+                  tax_type:
+                    type: "integer"
+                  tax_value:
+                    type: "number"
+                  is_mapped:
+                    type: "boolean"
+            total:
+              type: "integer"
+  responses:
+    BadRequest:
+      description: "Invalid input (INVALID_INPUT, VALIDATION_FAILED, MISSING_REQUIRED_FIELD). Field errors are in error.details."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: "The caller's role or tenant may not do this (FORBIDDEN, ACCESS_DENIED)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: "Resource not found (RESOURCE_NOT_FOUND)."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: "No token, or an expired or invalid token. The gateway answers before the service, with {error}. Refresh the token and retry once."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/EdgeError"
+          example:
+            error: "authorization required (Bearer token or API key)"
+  parameters:
+    AcceptLanguage:
+      name: "Accept-Language"
+      in: "header"
+      required: false
+      description: "Language of error messages. Defaults to en."
+      schema:
+        type: "string"
+        example: "en"
